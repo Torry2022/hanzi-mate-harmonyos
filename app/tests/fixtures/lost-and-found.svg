@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640">
+  <rect width="1200" height="640" fill="#deddd8"/>
+  <g fill="#fff" stroke="#888"><rect x="38" y="44" width="715" height="550"/><rect x="800" y="85" width="360" height="426"/></g>
+  <g font-family="Microsoft YaHei, sans-serif" fill="#171717">
+    <text x="270" y="185" font-size="56">失物招领</text>
+    <text x="100" y="307" font-size="43">在小区门口捡到一串钥匙，</text>
+    <text x="100" y="387" font-size="43">请失主到门卫室认领。</text>
+    <text x="884" y="210" font-size="42">活动预告</text>
+    <text x="850" y="311" font-size="33">周六上午九点</text>
+    <text x="850" y="376" font-size="33">广场集合</text>
+  </g>
+</svg>

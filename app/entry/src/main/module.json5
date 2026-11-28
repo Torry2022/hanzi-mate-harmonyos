@@ -1,0 +1,9 @@
+{ "module": {
+  "name": "entry", "type": "entry", "mainElement": "EntryAbility", "deviceTypes": ["phone","tablet"],
+  "deliveryWithInstall": true, "installationFree": false, "pages": "$profile:main_pages",
+  "abilities": [{
+    "name": "EntryAbility", "srcEntry": "./ets/EntryAbility.ets", "label": "$string:app_name",
+    "icon": "$media:book", "startWindowIcon": "$media:book", "startWindowBackground": "$color:launch",
+    "exported": true, "skills": [{ "entities": ["entity.system.home"], "actions": ["ohos.want.action.home"] }]
+  }]
+} }

@@ -1,0 +1,27 @@
+# 本地参考仓库、调研中间件和导出目录
+/tmp/
+/output/
+
+# Office、draw.io 和桌面系统产生的临时文件
+~$*
+*.dtmp
+*.drawio.bkp
+/assets/drawio/*-预览.png
+Thumbs.db
+.DS_Store
+
+# 已提交的参赛表含联系方式；个人选题材料也不随工程入库
+/01-作品说明文档-鸿蒙字行.docx
+/01-作品说明文档-鸿蒙字行.pdf
+/2026中国高校计算机大赛人工智能创意赛初赛（鸿蒙赛道）作品说明文档模板.docx
+/面向HarmonyOS端侧大模型的研究方向调研与硕士论文选题建议.md
+
+# App 构建缓存等另见 app/.gitignore；拷到别处的安装包和签名材料也不提交
+*.hap
+*.app
+*.p12
+*.p7b
+*.jks
+*.keystore
+*.pfx
+*.key
