@@ -1,1 +1,1 @@
-{"name":"entry","version":"0.1.0","dependencies":{}}
+{"name":"entry","version":"0.1.0","dependencies":{"libreader_model.so":"file:./src/main/cpp/types/reader_model"}}

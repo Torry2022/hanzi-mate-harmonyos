@@ -1,7 +1,12 @@
 .hvigor/
+.cxx/
 .idea/
 oh_modules/
 build/
 local.properties
 *.p12
 *.p7b
+entry/libs/
+entry/src/main/cpp/vendor/
+entry/src/main/resources/rawfile/pocket/
+entry/src/main/resources/rawfile/local-model/

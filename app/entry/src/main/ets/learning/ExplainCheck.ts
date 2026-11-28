@@ -1,0 +1,37 @@
+// Return only the final user-facing answer. Never show an incomplete thinking stream.
+export function finalText(raw: string): string {
+  const end = raw.lastIndexOf('</think>');
+  let s = (end >= 0 ? raw.slice(end + 8) : raw).trim();
+  if (s.includes('<think>')) return '';
+  return s.replace(/^(改写|解释|回答)[：:]\s*/, '').trim();
+}
+// Conservative rejection checks; passing is not proof that every statement is correct.
+export function usableExplanation(source: string, out: string): boolean {
+  if (!out || out.length > 240 || /<think>|<\||模型|作为助手|改写示例|这次可以参考|改写后的一两句/.test(out)) return false;
+  const clean = (s: string): string => s.replace(/[，。“”「」！？：、；\s请]/g, '').replace(/我们|开始|了/g, '');
+  if (clean(source) === clean(out)) return false;
+  if (!/为了|旨在|目的是|以便/.test(source) && /为了|旨在|目的是|以便/.test(out)) return false;
+  const facts = /[东南西北]门|小区门口|门卫室|服务台|身份证|钥匙|雨伞|车辆|[一二三四五六七八九十两0-9]+[串把份张条辆]|[0-9]+/g;
+  const a: string[] = source.match(facts) ?? [];
+  const b: string[] = out.match(facts) ?? [];
+  if (a.some(s => !b.includes(s)) || b.some(s => !a.includes(s))) return false;
+  const originalGate = source.match(/[东南西北]门/g) ?? [];
+  const newGate = out.match(/[东南西北]门/g) ?? [];
+  if (originalGate.join() !== newGate.join()) return false;
+  // A notice can assign different times to two activities. Comparing a set of
+  // numbers alone accepts swapped times, or a change from 8点 to 8日.
+  const times = /[0-9一二三四五六七八九十两]+[年月日号点时分]|[0-9]{1,2}[:：][0-9]{2}|(?:周|星期)[一二三四五六日天]/g;
+  const timeKey = (s: string): string => (s.match(times) ?? []).join('|').replace(/星期/g, '周').replace(/周天/g, '周日').replace(/号/g, '日').replace(/时/g, '点').replace(/：/g, ':');
+  if (timeKey(source) !== timeKey(out)) return false;
+  if (source.includes('行人') && !/行人|走路的人|步行的人/.test(out)) return false;
+  if (!source.includes('行人') && out.includes('行人')) return false;
+  if (!/交给|交到|送到|转交/.test(source) && /交给|交到|送到|转交/.test(out)) return false;
+  // A change from 请 to 应 is not an explanation of 绕行. Keep the explicit
+  // dictionary fallback if the model leaves the difficult word unexplained.
+  if (source.includes('认领') && out.includes('认领') && !/领回|领走|拿回|取回/.test(out)) return false;
+  if (source.includes('绕行') && out.includes('绕行') && !/换.{0,2}条路|走别的路|改走|绕开/.test(out)) return false;
+  if (source.includes('冷藏') && out.includes('冷藏') && !/冰箱/.test(out)) return false;
+  if (/(仅限|不得|禁止|不能|开封后|截止|逾期|除外)/.test(source) &&
+    !(source.match(/仅限|不得|禁止|不能|开封后|截止|逾期|除外/g) ?? []).every(s => out.includes(s))) return false;
+  return true;
+}

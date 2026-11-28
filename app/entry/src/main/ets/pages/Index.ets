@@ -1,8 +1,13 @@
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
+import { camera, cameraPicker } from '@kit.CameraKit';
+import { common } from '@kit.AbilityKit';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { image } from '@kit.ImageKit';
 import { fit, hit, span, LineBox, ViewBox } from '../reading/Selection';
 import { decodePhoto, readLines } from '../reading/PhotoText';
 import { Voice } from '../reading/Voice';
+interface ReaderParams { demoPhoto?: boolean }
 
 @Entry
 @Component
@@ -21,6 +26,10 @@ struct Index {
   private revision: number = 0;
   private voice: Voice = new Voice();
   private visible: boolean = true;
+  aboutToAppear(): void {
+    const p = this.getUIContext().getRouter().getParams() as ReaderParams;
+    if (p?.demoPhoto) this.choose(false, true);
+  }
 
   private view(): ViewBox { return fit(this.iw, this.ih, this.widthVp, this.heightVp); }
   private narrate(s: string): void {
@@ -49,22 +58,47 @@ struct Index {
     return true;
   }
 
-  private async choose(): Promise<void> {
+  private async choose(takePhoto: boolean = false, demoPhoto: boolean = false): Promise<void> {
     this.voice.stop();
     const turn = ++this.revision;
     this.busy = true;
     this.hint = '';
     let map: image.PixelMap | undefined = undefined;
+    let step: string = 'select';
     try {
-      const pick = await new photoAccessHelper.PhotoViewPicker().select({
-        MIMEType: photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE, maxSelectNumber: 1
-      });
-      if (turn !== this.revision || !pick.photoUris.length) return;
+      let uri: string = '';
+      if (demoPhoto) {
+        step = 'sample-decode';
+        const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+        const bytes = await ctx.resourceManager.getMediaContent($r('app.media.lost_notice').id);
+        const src = image.createImageSource(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+        try { map = await src.createPixelMap({ desiredPixelFormat: image.PixelMapFormat.RGBA_8888 }); }
+        finally { await src.release(); }
+      } else if (takePhoto) {
+        const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+        const result = await cameraPicker.pick(ctx, [cameraPicker.PickerMediaType.PHOTO],
+          { cameraPosition: camera.CameraPosition.CAMERA_POSITION_BACK });
+        if (result.resultCode === 0) uri = result.resultUri;
+      } else {
+        const pick = await new photoAccessHelper.PhotoViewPicker().select({
+          MIMEType: photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE, maxSelectNumber: 1
+        });
+        if (pick.photoUris.length) uri = pick.photoUris[0];
+      }
+      if (turn !== this.revision || (!uri && !map)) return;
       this.hint = '正在识别照片里的文字';
-      map = await decodePhoto(pick.photoUris[0]);
+      step = 'decode';
+      if (!map) map = await decodePhoto(uri);
       if (turn !== this.revision) return;
       const info = await map.getImageInfo();
-      const found = await readLines(map);
+      let found: LineBox[] = [];
+      let failedOCR: boolean = false;
+      try { found = await readLines(map); }
+      catch (e) {
+        failedOCR = true;
+        hilog.warn(0x0000, 'HanziReader', 'OCR failed: syscap=%{public}s, error=%{public}s, code=%{public}s',
+          String(canIUse('SystemCapability.AI.OCR.TextRecognition')), (e as Error).name, String((e as BusinessError).code));
+      }
       if (turn !== this.revision) return;
       const previous = this.photo;
       this.photo = map;
@@ -77,8 +111,9 @@ struct Index {
       this.start = -1;
       this.pickingRange = false;
       this.narrate(found.length ? '点照片里想听的那行字。想听一段，点下面的“读几行”。' :
-        '这张照片里没认出字，可以换张照片。');
-    } catch {
+        (failedOCR ? '照片已打开，但当前设备没能完成文字识别。' : '这张照片里没认出字，可以换张照片。'));
+    } catch (e) {
+      hilog.warn(0x0000, 'HanziReader', 'Photo stage=%{public}s code=%{public}d', step, (e as BusinessError).code);
       if (turn === this.revision) this.narrate('这次没能读到照片，可以重新选图。');
     } finally {
       map?.release();
@@ -96,7 +131,10 @@ struct Index {
   private tap(x: number, y: number): void {
     if (this.busy) return;
     const i = hit(this.lines, this.view(), x, y);
-    if (i < 0) { this.narrate('这里没有认出的文字，请点带边框的字。'); return; }
+    if (i < 0) {
+      this.narrate(this.lines.length ? '这里没有认出的文字，请点带边框的字。' : '这张照片还没有可朗读的文字。可以换张照片。');
+      return;
+    }
     if (!this.pickingRange) { this.chosen = [i]; this.play(); return; }
     if (this.start < 0) {
       this.start = i;
@@ -130,11 +168,14 @@ struct Index {
   build() {
     Column({ space: 12 }) {
       if (!this.photo) {
-        Text('识伴').fontSize(30)
+        Text('读生活文字').fontSize(30)
+        Button('拍照读文字').enabled(!this.busy).onClick(() => this.choose(true))
         Button('从图库读文字').enabled(!this.busy).onClick(() => this.choose())
+        Button('试读一张告示').enabled(!this.busy).onClick(() => this.getUIContext().getRouter().pushUrl({ url: 'pages/Lesson' }))
+        Button('回首页').onClick(() => this.getUIContext().getRouter().back())
       } else {
         Row({ space: 12 }) {
-          Button('返回首页').onClick(() => this.reset())
+          Button('返回首页').onClick(() => { this.reset(); this.getUIContext().getRouter().back({ url: 'pages/Home' }); })
           Button('换张照片').enabled(!this.busy).onClick(() => this.choose())
         }
         Stack({ alignContent: Alignment.TopStart }) {
@@ -147,7 +188,7 @@ struct Index {
               .position({ x: this.view().x + l.x * this.view().scale, y: this.view().y + l.y * this.view().scale })
               .hitTestBehavior(HitTestMode.None)
           }, (l: LineBox, i: number) => String(this.revision) + ':' + i)
-        }.width('100%').layoutWeight(1).clip(true)
+        }.id('noticePhoto').width('100%').layoutWeight(1).clip(true)
         .onAreaChange((_, area) => { this.widthVp = Number(area.width); this.heightVp = Number(area.height); })
         .gesture(TapGesture().onAction(e => {
           if (e.fingerList.length) this.tap(e.fingerList[0].localX, e.fingerList[0].localY);
@@ -157,6 +198,16 @@ struct Index {
             .onClick(() => this.range())
           Button('重听').enabled(!this.busy && !this.pickingRange && this.chosen.length > 0).onClick(() => this.play())
           Button('停止').onClick(() => { this.voice.stop(); this.hint = '已停止'; })
+        }
+        if (!this.busy && !this.pickingRange && this.chosen.length > 0) {
+          Text(this.chosen.map((i: number) => this.lines[i].text).join('')).id('selectedOriginal')
+            .fontSize(18).maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })
+          Button('听解释或学词').onClick(() => {
+            this.voice.stop();
+            this.getUIContext().getRouter().pushUrl({ url: 'pages/Lesson', params: {
+              source: this.chosen.map((i: number) => this.lines[i].text).join('')
+            } })
+          })
         }
       }
       Text(this.hint).fontSize(18).maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })

@@ -20,6 +20,7 @@ export async function decodePhoto(uri: string): Promise<image.PixelMap> {
 }
 
 export async function readLines(map: image.PixelMap): Promise<LineBox[]> {
+  if (!canIUse('SystemCapability.AI.OCR.TextRecognition')) throw new Error('OCR service unavailable');
   const result = await textRecognition.recognizeText({ pixelMap: map });
   const lines: LineBox[] = [];
   for (const block of result.blocks) {
