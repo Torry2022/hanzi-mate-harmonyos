@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWord, orderForReview, lessons, exerciseFor, scenePieces, sceneTargets, meaningsInNotice } from '../entry/src/main/ets/learning/Words.ts';
+import { makeWord, orderForReview, lessons, exerciseFor, scenePieces, sceneTargets, meaningsInNotice, selectedMeaning } from '../entry/src/main/ets/learning/Words.ts';
 import { finalText } from '../entry/src/main/ets/learning/ExplainCheck.ts';
 
 test('personal name can be rehearsed without inventing meaning or a scene', () => {
@@ -29,4 +29,18 @@ test('notice meanings match the selected phrase without making it a quiz or gues
   assert.deepEqual(meaningsInNotice('窗帘恢复原状。'),[]);
   assert.deepEqual(meaningsInNotice('失主请到服务台认领。').map(w => w.text),['认领','失主']);
   assert.ok(!lessons.some(w => w.text === '暂停办理'));
+});
+test('authored glossary includes the selected instruction across document pairs', () => {
+  for (const [show,optional] of [['借书证','身份证'],['身份证','借书证'],['学生证','公交卡']]) {
+    const src = '进活动室请出示'+show+'，不用带'+optional+'。';
+    assert.deepEqual(meaningsInNotice(src).map(w => w.text),['出示']);
+  }
+});
+
+test('a selected written term can be explained without reading an unrelated term or inventing a meaning', () => {
+  assert.equal(selectedMeaning('施工'), '正在干工程活。');
+  assert.equal(selectedMeaning('行人'), '走路的人。');
+  assert.equal(selectedMeaning('认'), '');
+  assert.equal(selectedMeaning('请失主到门卫室认领'), '');
+  assert.equal(selectedMeaning('温宁'), '');
 });

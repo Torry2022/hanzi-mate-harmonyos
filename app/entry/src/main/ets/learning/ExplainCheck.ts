@@ -13,11 +13,27 @@ export function finalText(raw: string): string {
   }
   return s;
 }
+// For a notice that explicitly says "出示 X，不用带 Y", locate the two
+// documents in the answer's clauses. An unordered list loses the instruction.
+function keepsDocumentInstructions(source: string, out: string): boolean {
+  const show = source.match(/出示([\u3400-\u9fff]{1,7}[证卡票券])(?=[，,。；;！？\s]|$)/);
+  const omit = source.match(/(?:不用|无需|不必|不需要)(?:携带|带上|带)([\u3400-\u9fff]{1,7}[证卡票券])(?=[，,。；;！？\s]|$)/);
+  if (!show || !omit || show[1] === omit[1]) return true;
+  const clauses = out.split(/[，,。；;！？!?\n]/);
+  const presented = clauses.filter(s => s.includes(show[1]));
+  const optional = clauses.filter(s => s.includes(omit[1]));
+  const exempt = /不用|不必|无需|不需要|用不着|可以不/;
+  return presented.length === 1 && optional.length === 1 && presented[0] !== optional[0] &&
+    !/不|无需|无须|免于|可以|自愿|可选/.test(presented[0].replace(show[1],'').replace(/就可以/g,'')) &&
+    /给.{0,8}看|让.{0,8}看|亮出|亮一下/.test(presented[0]) &&
+    exempt.test(optional[0]) && /带|拿|携/.test(optional[0]) && !/不是|并非|不能不|不可不|不得不/.test(optional[0]);
+}
 // Conservative rejection checks; passing is not proof that every statement is correct.
 export function usableExplanation(source: string, out: string): boolean {
   if (!out || out.length > 240 || /<think>|<\||模型|作为助手|改写示例|这次可以参考|改写后的一两句/.test(out)) return false;
   const clean = (s: string): string => s.replace(/[，。“”「」！？：、；\s请]/g, '').replace(/我们|开始|了/g, '');
   if (clean(source) === clean(out)) return false;
+  if (!keepsDocumentInstructions(source,out)) return false;
   if (!/为了|旨在|目的是|以便/.test(source) && /为了|旨在|目的是|以便/.test(out)) return false;
   const facts = /[东南西北]门|小区门口|门卫室|服务台|身份证|钥匙|雨伞|车辆|[一二三四五六七八九十两0-9]+[串把份张条辆]|[0-9]+/g;
   const a: string[] = source.match(facts) ?? [];

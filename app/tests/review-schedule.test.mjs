@@ -53,6 +53,19 @@ test('older records without history keep their last result across an upgrade', (
   assert.deepEqual(reviewPlan(w), { due: at(3), mode: 0 });
 });
 
+test('notice recognition records option preview separately from a prior cue, without saving the material', () => {
+  const w = make();
+  recordPractice(w, 1, 'answer', true, false, at(2), { origin: 'sample', priorCue: true, targetPreviewRequested: true });
+  assert.equal(w.lastResult, 'cued-correct');
+  assert.deepEqual(reviewPlan(w), { due: at(3), mode: 0 });
+  recordPractice(w, 1, 'answer', true, false, at(3), { origin: 'photo', priorCue: false, targetPreviewRequested: true });
+  assert.deepEqual(reviewPlan(w), { due: at(6), mode: 1 });
+  assert.deepEqual(JSON.parse(JSON.stringify(w.history)), [
+    { when: at(2), mode: 1, outcome: 'cued-correct', material: { origin: 'sample', priorCue: true, targetPreviewRequested: true } },
+    { when: at(3), mode: 1, outcome: 'correct', material: { origin: 'photo', priorCue: false, targetPreviewRequested: true } }
+  ]);
+});
+
 test('listening stays the main exercise; only a word with a separate scene gets a scene question', () => {
   for (const [text, expected] of [['绕行',[0,1,0,2,0]], ['温宁',[0,1,0,1,0]]]) {
     const w = make(text);

@@ -1,8 +1,9 @@
 import { abilityDelegatorRegistry, TestRunner } from '@kit.TestKit';
-import { explainLocal } from '../../../main/ets/learning/LocalExplain';
+import { cancelExplanation, explainLocal } from '../../../main/ets/learning/LocalExplain';
 import { matches } from '../../../main/ets/learning/SpokenLookup';
 import { makeWord } from '../../../main/ets/learning/Words';
 import { recogniseName } from './SpokenNameFixture';
+import nativeReader from 'libreader_model.so';
 
 // These public fixtures are compiled into the test module only. No user photo,
 // query, contact or saved word is read. Expected facts never enter the prompt.
@@ -12,6 +13,31 @@ export default class OpenHarmonyTestRunner implements TestRunner {
     const d = abilityDelegatorRegistry.getAbilityDelegator();
     const params = abilityDelegatorRegistry.getArguments().parameters;
     const suite = params['class'] || params['-s class'];
+    if (suite === 'CancelNotice') {
+      try {
+        const ctx = d.getAppContext().createModuleContext('entry');
+        const start = Date.now();
+        const first = explainLocal(ctx,'在小区门口捡到一串钥匙，请失主到门卫室认领。')
+          .then((_value: string) => 'finished', (e: Error) => e.message);
+        while (!nativeReader.decoding() && Date.now() - start < 60000) {
+          await new Promise<void>(resolve => { setTimeout(resolve, 50); });
+        }
+        if (!nativeReader.decoding()) {
+          cancelExplanation(); await first; await d.finishTest('CANCEL_NOTICE decode phase not observed', 1); return;
+        }
+        const stopped = Date.now();
+        cancelExplanation();
+        const second = explainLocal(ctx,'周三11点起，社区服务台恢复办理业务。')
+          .then((s: string) => s.length > 0);
+        const old = await first;
+        const release = Date.now() - stopped;
+        const next = await second;
+        await d.print('Decode observed at ' + (stopped - start) + ' ms; OLD ' + old + '; release after ' + release + ' ms; NEXT ' + next + '\n');
+        const pass = old === 'explanation cancelled' && release < 8000 && next;
+        await d.finishTest(pass ? 'CANCEL_NOTICE PASS' : 'CANCEL_NOTICE failed', pass ? 0 : 1);
+      } catch (e) { await d.finishTest('CANCEL_NOTICE ' + (e as Error).message, 1); }
+      return;
+    }
     if (suite === 'BookAudio' || suite === 'BookAudioNoHints') {
       try {
         const r = d.getAppContext().createModuleContext('entry_test').resourceManager;

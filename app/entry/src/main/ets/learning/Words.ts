@@ -7,7 +7,9 @@ export interface Word {
   lastResult?: string;
   history?: Practice[];
 }
-export interface Practice { when: number; mode: number; outcome: string }
+// No source sentence, photo, voice recording or file identifier is saved.
+export interface MaterialAttempt { origin: string; priorCue: boolean; targetPreviewRequested: boolean }
+export interface Practice { when: number; mode: number; outcome: string; material?: MaterialAttempt }
 export interface LessonItem {
   text: string;
   meaning: string;
@@ -22,19 +24,25 @@ export const lessons: LessonItem[] = [
   { text: '绕行', meaning: '这条路走不了，换一条路走。', example: '前方施工，请行人绕行。',
     options: ['通行', '绕行', '行人'], scene: '路面维修，车辆请绕行。' },
   { text: '冷藏', meaning: '放进冰箱里保鲜，不是把它冻起来。', example: '这瓶果汁开封后请冷藏。',
-    options: ['冷藏', '冷冻', '保存'], scene: '鲜奶请冷藏保存。' }
+    options: ['冷藏', '冷冻', '保存'], scene: '鲜奶请冷藏保存。' },
+  { text: '行人', meaning: '走路的人。', example: '行人从西门进，车从北门进。',
+    options: ['行人', '人行道', '车辆'], scene: '桥面有积水，行人请走便道。' }
 ];
 interface NoticeTerm { text: string; meaning: string }
 // A term can help explain a notice without becoming a lesson or a quiz.
 const noticeTerms: NoticeTerm[] = [
   { text: '失主', meaning: '丢了东西的人。' },
   { text: '施工', meaning: '正在干工程活。' },
+  { text: '出示', meaning: '把东西拿出来，给对方看。' },
   { text: '恢复办理', meaning: '之前停了一阵，现在又能办了。' },
   { text: '暂停办理', meaning: '暂时不能办了。' }
 ];
 export function meaningsInNotice(source: string): NoticeTerm[] {
   const known: NoticeTerm[] = lessons.map(w => ({text: w.text, meaning: w.meaning}));
   return known.concat(noticeTerms).filter(w => source.includes(w.text));
+}
+export function selectedMeaning(text: string): string {
+  return lessons.find(w => w.text === text)?.meaning ?? noticeTerms.find(w => w.text === text)?.meaning ?? '';
 }
 export function makeWord(text: string, note: string, now: number): Word {
   return { text: text.trim(), note: note.trim(), added: now, tries: 0, last: 0 };
@@ -90,7 +98,8 @@ export function orderForReview(words: Word[], now: number = Date.now(), includeE
       a.plan.due - b.plan.due || a.word.last - b.word.last || a.word.added - b.word.added)
     .map(e => e.word);
 }
-export function recordPractice(row: Word, mode: number, action: string, correct: boolean, retry: boolean, now: number): void {
+export function recordPractice(row: Word, mode: number, action: string, correct: boolean, retry: boolean, now: number,
+  material?: MaterialAttempt): void {
   const prior = (row.history ?? []).some(p => p.outcome !== 'skip' && morning(p.when) === morning(now)) ||
     (!!row.last && !row.history?.length && row.lastResult !== 'skip' && morning(row.last) === morning(now));
   if (!row.history?.length && row.last) {
@@ -98,10 +107,10 @@ export function recordPractice(row: Word, mode: number, action: string, correct:
   }
   if (!row.history) row.history = [];
   const result = correct ? 'correct' : 'incorrect';
-  const outcome = action !== 'answer' ? action : (retry ? 'retry-' : prior ? 'repeat-' : '') + result;
+  const outcome = action !== 'answer' ? action : (retry ? 'retry-' : material?.priorCue ? 'cued-' : prior ? 'repeat-' : '') + result;
   if (action === 'answer' && !retry) row.tries++;
   row.last = now; row.lastResult = outcome;
-  row.history.push({ when: now, mode: mode, outcome: outcome });
+  row.history.push({ when: now, mode: mode, outcome: outcome, material: material });
 }
 export function exerciseFor(w: Word): LessonItem {
   const known = lessons.find(l => l.text === w.text);
@@ -114,6 +123,7 @@ export function sceneTargets(text: string): string[] {
   if (text === '认领') return ['服务台','失主','认领'];
   if (text === '绕行') return ['维修','车辆','绕行'];
   if (text === '冷藏') return ['鲜奶','冷藏','保存'];
+  if (text === '行人') return ['桥面','行人','便道'];
   return [];
 }
 export function scenePieces(item: LessonItem): string[] {

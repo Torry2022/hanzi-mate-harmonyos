@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { exerciseFor, LessonItem, orderForReview, recordPractice, reviewPlan, scenePieces, sceneTargets, Word } from '../learning/Words';
 import { readBook, writeBook } from '../learning/WordStore';
 import { Voice } from '../reading/Voice';
+import { NoticeQuestion } from '../learning/NoticePractice';
 
 @Entry
 @Component
@@ -15,6 +16,8 @@ struct Review {
   @State saving: boolean = false;
   @State retry: boolean = false;
   @State wrong: boolean = false;
+  @State notice: NoticeQuestion | undefined = undefined;
+  private targetPreviewRequested: boolean = false;
   private wordId: number = -1;
   private seen: number[] = [];
   private voluntary: boolean = false;
@@ -23,22 +26,25 @@ struct Review {
   private ctx(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
   private question(): string {
     const w = this.item;
+    if (this.notice) return w ? '看原文里画线的词。下面三个编号，点哪个就听哪个。选好后点确认，不想练就返回原文。' : '这个词现在不能练。可以返回原文。';
     if (!w) return !this.hasBook ? '本里还没有可练的词。先读一份材料，留下一个想认的词。' :
       this.seen.length ? '这次练完了。' : '今天没有到时间要复习的词。想练的话，也可以现在练。';
     return this.mode === 0 ? '听读音，选写法。' + w.text :
-      this.mode === 1 ? '看这个词，点喇叭听选项。选好后再确认。' : '在这句话里找出这个意思：' + w.meaning;
+      this.mode === 1 ? '看这个词。下面三个编号，点哪个就听哪个。选好后再确认。' : '在这句话里找出这个意思：' + w.meaning;
   }
   private load(): void {
     try {
       const rows = readBook(this.ctx());
       this.hasBook = rows.length > 0;
-      const list = orderForReview(rows, Date.now(), this.voluntary).filter(w => !this.seen.includes(w.added));
+      const q = this.notice;
+      const list = q ? rows.filter(w => w.added === q.wordId && q.source.slice(q.offset, q.offset + w.text.length) === w.text) :
+        orderForReview(rows, Date.now(), this.voluntary).filter(w => !this.seen.includes(w.added));
       this.item = undefined;
       if (list.length) {
         const next: Word = list[0];
         this.wordId = next.added;
         this.item = exerciseFor(next);
-        this.mode = reviewPlan(next).mode;
+        this.mode = q ? 1 : reviewPlan(next).mode;
         const opts = this.item!.options;
         const n = Math.floor(Math.random() * opts.length);
         this.options = this.mode === 2 ? sceneTargets(next.text) : opts.slice(n).concat(opts.slice(0, n));
@@ -47,7 +53,11 @@ struct Review {
       this.voice.say(this.question(), () => {});
     } catch { this.feedback = '复习记录暂时打不开。'; }
   }
-  aboutToAppear(): void { this.load(); }
+  aboutToAppear(): void {
+    const p = this.getUIContext().getRouter().getParams() as NoticeQuestion;
+    if (p?.source && (p.origin === 'sample' || p.origin === 'photo')) this.notice = p;
+    this.load();
+  }
   onPageHide(): void { this.voice.stop(); }
   aboutToDisappear(): void { this.voice.close(); }
   private async confirm(action: string = 'answer'): Promise<void> {
@@ -59,7 +69,9 @@ struct Review {
       const row = rows.find(w => w.added === this.wordId);
       if (!row) { this.feedback = '本里已经没有这个词了。'; return; }
       const correct = this.options[this.selected] === this.item.text;
-      recordPractice(row, this.mode, action, correct, this.retry, Date.now());
+      const q = this.notice;
+      recordPractice(row, this.mode, action, correct, this.retry, Date.now(), q ?
+        { origin: q.origin, priorCue: q.priorCue, targetPreviewRequested: this.targetPreviewRequested } : undefined);
       await writeBook(this.ctx(), rows);
       if (!this.seen.includes(this.wordId)) this.seen.push(this.wordId);
       if (action === 'skip') { this.load(); return; }
@@ -73,10 +85,17 @@ struct Review {
   build() {
     Scroll() {
       Column({ space: 16 }) {
-        Text('复习字词').fontSize(26)
+        Text(this.notice ? (this.notice.origin === 'sample' ? '在示例里认词' : '在选中的原文里认词') : '复习字词').fontSize(26)
         if (this.item) {
           Text(['听音选字','看字选音','场景辨认'][this.mode]).fontSize(20)
-          if (this.mode === 1) { Text(this.item.text).fontSize(40) }
+          if (this.notice) {
+            Text() {
+              Span(this.notice.source.slice(0, this.notice.offset))
+              Span(this.item.text).fontWeight(FontWeight.Bold).decoration({ type: TextDecorationType.Underline })
+              Span(this.notice.source.slice(this.notice.offset + this.item.text.length))
+            }.fontSize(26)
+            Button('返回原文').enabled(!this.saving).onClick(() => this.getUIContext().getRouter().back())
+          } else if (this.mode === 1) { Text(this.item.text).fontSize(40) }
           Button('听题').onClick(() => this.voice.say(this.question(), () => {}))
           if (this.mode === 2) {
             Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
@@ -92,7 +111,10 @@ struct Review {
             Button(String(i + 1) + '　' + (this.mode === 1 ? '试听' : s) + (this.selected === i ? '　✓' : ''))
               .enabled(!this.settled && !this.saving).width('90%').onClick(() => {
                 this.selected = i;
-                if (this.mode === 1) this.voice.say(s, () => {});
+                if (this.mode === 1) {
+                  if (s === this.item?.text) this.targetPreviewRequested = true;
+                  this.voice.say(s, () => {});
+                }
               })
           }, (s: string) => s)
           }
@@ -105,17 +127,18 @@ struct Review {
           if (!this.settled || this.wrong) {
             Button('听答案').enabled(!this.saving).onClick(() => { this.settled = false; this.confirm('reveal'); })
           }
-          if (!this.settled) { Button('跳过').enabled(!this.saving).onClick(() => this.confirm('skip')) }
-          if (this.settled) { Button('继续复习').onClick(() => this.load()) }
+          if (!this.notice && !this.settled) { Button('跳过').enabled(!this.saving).onClick(() => this.confirm('skip')) }
+          if (!this.notice && this.settled) { Button('继续复习').onClick(() => this.load()) }
         } else {
           Text(this.question())
-          if (this.hasBook && !this.voluntary) {
+          if (this.notice) { Button('返回原文').onClick(() => this.getUIContext().getRouter().back()) }
+          if (!this.notice && this.hasBook && !this.voluntary) {
             Button('现在再练').onClick(() => { this.voluntary = true; this.seen = []; this.load(); })
           }
         }
         Text(this.feedback).fontSize(19)
         Button('停止朗读').onClick(() => this.voice.stop())
-        Button('回首页').onClick(() => this.getUIContext().getRouter().back())
+        Button('回首页').enabled(!this.saving).onClick(() => this.getUIContext().getRouter().back({ url: 'pages/Home' }))
       }.width('100%').constraintSize({ maxWidth: 440 }).padding(16)
     }.width('100%').height('100%')
   }

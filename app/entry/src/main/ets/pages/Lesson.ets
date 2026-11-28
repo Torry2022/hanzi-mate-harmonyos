@@ -1,18 +1,25 @@
 import { common } from '@kit.AbilityKit';
-import { lessons, LessonItem, makeWord, meaningsInNotice } from '../learning/Words';
+import { lessons, LessonItem, makeWord, meaningsInNotice, selectedMeaning } from '../learning/Words';
 import { readBook, writeBook } from '../learning/WordStore';
 import { Voice } from '../reading/Voice';
-import { explainLocal } from '../learning/LocalExplain';
+import { cancelExplanation, explainLocal } from '../learning/LocalExplain';
 import nativeReader from 'libreader_model.so';
 import { canExtend, sourceWords, SourceWord } from '../learning/SourceWords';
+import { noticeQuestion, NoticeQuestion } from '../learning/NoticePractice';
 
-interface SourceParams { source?: string }
+interface SourceParams { source?: string; samplePhoto?: boolean; priorCues?: string[] }
+const sampleNotices: string[] = ['在小区门口捡到一串钥匙，请失主到门卫室认领。', '东门施工，行人请从西门绕行。',
+  '失物架上有一副眼镜，请到值班室认领。'];
 @Entry
 @Component
 struct Lesson {
-  @State source: string = '在小区门口捡到一串钥匙，请失主到门卫室认领。';
+  @State source: string = sampleNotices[0];
   @State sample: boolean = true;
-  @State second: boolean = false;
+  @State sampleIndex: number = 0;
+  @State question: NoticeQuestion | undefined = undefined;
+  private origin: string = 'sample';
+  private cued: Set<string> = new Set();
+  private priorCues: string[] = [];
   @State detail: string = '';
   @State studying: string = '';
   @State saving: boolean = false;
@@ -26,15 +33,39 @@ struct Lesson {
   private voice: Voice = new Voice();
   aboutToAppear(): void {
     const p = this.getUIContext().getRouter().getParams() as SourceParams;
-    if (p && p.source) { this.source = p.source; this.sample = false; }
+    if (p && p.source) {
+      this.source = p.source; this.sample = false; this.origin = p.samplePhoto ? 'sample' : 'photo';
+      this.priorCues = p.priorCues ?? [];
+    }
+    this.matchQuestion();
   }
-  private cancel(): void { this.request++; this.generating = false; this.voice.stop(); }
+  private matchQuestion(): void {
+    try {
+      const rows = readBook(this.getUIContext().getHostContext() as common.UIAbilityContext);
+      const q = noticeQuestion(this.source, rows,
+        this.origin, this.cued.has(this.source));
+      if (q && rows.some(w => w.added === q.wordId && this.priorCues.includes(w.text))) q.priorCue = true;
+      this.question = q;
+    } catch { this.question = undefined; }
+  }
+  private practice(): void {
+    this.cancel(); this.matchQuestion();
+    const q = this.question;
+    if (!q) return;
+    this.cued.add(this.source);
+    this.getUIContext().getRouter().pushUrl({ url: 'pages/Review', params: q });
+  }
+  private cancel(): void {
+    if (this.generating) cancelExplanation();
+    this.request++; this.generating = false; this.voice.stop();
+  }
   onPageHide(): void { this.cancel(); }
   aboutToDisappear(): void { this.cancel(); this.voice.close(); }
   private async explain(): Promise<void> {
     this.cancel();
+    this.cued.add(this.source);
     const id = this.request;
-    this.generating = true; this.detail = '正在本机解释，可以随时重听原文。';
+    this.generating = true; this.say('正在解释。想先听原文，可以点“听原文”。');
     const timer = setTimeout(() => {
       if (id === this.request) { this.cancel(); this.say('这次等待时间较长，可以先听原文。'); }
     }, 90000);
@@ -47,7 +78,8 @@ struct Lesson {
           this.say('上一段还没处理完，可以先听原文。');
         } else {
           const items = meaningsInNotice(this.source);
-          this.say('这次没能解释整段。' + (items.length ? '已有词义：' + items[0].text + '，' + items[0].meaning : '可以重听原文。'));
+          this.say('这次没能解释整段。' + (items.length ? '已有词义：' + items[0].text + '，' + items[0].meaning : '可以重听原文。') +
+            (items.length > 1 ? '想听别的词，可以点“从原文选词”。' : ''));
         }
       }
     } finally {
@@ -65,9 +97,10 @@ struct Lesson {
     this.candidates = sourceWords(this.source, nativeReader.wordSpans(this.source));
     if (!this.candidates.length) { this.say('这段里没有可单独保存的汉字。'); return; }
     this.choosing = true; this.group = 0; this.first = -1; this.last = -1; this.studying = '';
-    this.say('点一个词就能听。听到想留的词，再点加入字词本。');
+    this.say('点一个词听读音。有词义的，还可以点“听这个词的意思”。想留下就点“加入字词本”。');
   }
   private preview(first: number, last: number): void {
+    this.cued.add(this.source);
     this.first = first; this.last = last;
     this.studying = this.source.slice(this.candidates[first].start, this.candidates[last].end);
     this.say(this.studying);
@@ -91,6 +124,7 @@ struct Lesson {
       }
       rows.push(makeWord(this.studying, '', Date.now()));
       await writeBook(ctx, rows);
+      this.matchQuestion();
       this.say('已保存：' + this.studying);
     } catch { this.say('没有保存成功，请重试。'); }
     finally { this.saving = false; }
@@ -114,6 +148,9 @@ struct Lesson {
     if (this.studying) {
       Text(this.studying).fontSize(32)
       Button('再听一次').onClick(() => this.say(this.studying))
+      if (selectedMeaning(this.studying)) {
+        Button('听这个词的意思').onClick(() => this.say(this.studying + '，' + selectedMeaning(this.studying)))
+      }
       if (canExtend(this.candidates, this.first, this.last)) {
         Button('连着下一个词读').enabled(!this.saving).onClick(() => {
           this.preview(this.first, this.last + 1); this.group = Math.floor(this.last / 8)
@@ -129,14 +166,15 @@ struct Lesson {
     Scroll() {
       Column({ space: 14 }) {
         if (this.choosing) { this.wordPicker() } else {
-        Text(this.sample ? (this.second ? '试读 · 道路施工' : '试读 · 失物招领') : '选中的原文').fontSize(24)
+        Text(this.sample ? ['试读 · 失物招领','试读 · 道路施工','试读 · 值班室告示'][this.sampleIndex] : '选中的原文').fontSize(24)
         Text(this.source).fontSize(28)
-        Button('听原文').onClick(() => { this.cancel(); this.say(this.source); })
+        Button('听原文').onClick(() => { this.cancel(); this.cued.add(this.source); this.say(this.source); })
+        if (this.question) { Button('自己认一个词').onClick(() => this.practice()) }
         Button('听解释').enabled(!this.generating).onClick(() => this.explain())
         Button('从原文选词').onClick(() => this.openWords())
         ForEach(this.items(), (w: LessonItem) => {
           Button('学词：' + w.text).onClick(() => {
-            this.cancel(); this.studying = w.text; this.say(w.text + '。' + w.meaning + '比如：' + w.example)
+            this.cancel(); this.cued.add(this.source); this.studying = w.text; this.say(w.text + '。' + w.meaning + '比如：' + w.example)
           })
         }, (w: LessonItem) => w.text)
         if (this.studying) {
@@ -146,14 +184,15 @@ struct Lesson {
         Text(this.detail).fontSize(18)
         Button('停止').onClick(() => { this.cancel(); this.detail = '已停止'; })
         if (this.sample) {
-          if (!this.second) {
+          if (this.sampleIndex === 0) {
             Button('在告示照片上选字').onClick(() => {
               this.cancel(); this.getUIContext().getRouter().pushUrl({ url: 'pages/Index', params: { demoPhoto: true } })
             })
           }
           Button('换份示例').onClick(() => {
-            this.cancel(); this.second = !this.second; this.studying = ''; this.detail = '';
-            this.source = this.second ? '东门施工，行人请从西门绕行。' : '在小区门口捡到一串钥匙，请失主到门卫室认领。';
+            this.cancel(); this.sampleIndex = (this.sampleIndex + 1) % sampleNotices.length;
+            this.studying = ''; this.detail = ''; this.source = sampleNotices[this.sampleIndex]; this.matchQuestion();
+            this.say(this.question ? '这份告示里有字词本里的词。可以听原文，也可以先自己认一个词。' : '已换一份告示。点听原文就能听。');
           })
         }
         Button('返回原处').onClick(() => this.getUIContext().getRouter().back())

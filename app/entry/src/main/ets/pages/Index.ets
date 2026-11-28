@@ -7,6 +7,9 @@ import { image } from '@kit.ImageKit';
 import { fit, hit, span, LineBox, ViewBox } from '../reading/Selection';
 import { decodePhoto, readLines } from '../reading/PhotoText';
 import { Voice } from '../reading/Voice';
+import { noticeQuestion } from '../learning/NoticePractice';
+import { readBook } from '../learning/WordStore';
+import { lessons } from '../learning/Words';
 interface ReaderParams { demoPhoto?: boolean }
 
 @Entry
@@ -23,6 +26,11 @@ struct Index {
   @State busy: boolean = false;
   @State pickingRange: boolean = false;
   @State start: number = -1;
+  @State canPractice: boolean = false;
+  @State choosingPractice: boolean = false;
+  @State silentSelection: boolean = false;
+  private samplePhoto: boolean = false;
+  private cuedWords: Set<string> = new Set();
   private revision: number = 0;
   private voice: Voice = new Voice();
   private visible: boolean = true;
@@ -53,6 +61,7 @@ struct Index {
     this.busy = false;
     this.pickingRange = false;
     this.start = -1;
+    this.canPractice = false; this.choosingPractice = false; this.silentSelection = false; this.cuedWords.clear();
     this.hint = '';
   }
   onPageHide(): void { this.visible = false; this.voice.stop(); }
@@ -117,7 +126,14 @@ struct Index {
       this.chosen = [];
       this.start = -1;
       this.pickingRange = false;
-      this.narrate(found.length ? '点照片里想听的那行字。想听一段，点下面的“读几行”。' :
+      this.samplePhoto = demoPhoto;
+      this.choosingPractice = false; this.silentSelection = false; this.cuedWords.clear();
+      try {
+        this.canPractice = found.length > 0 && !!noticeQuestion(found.map(l => l.text).join('\n'),
+          readBook(this.getUIContext().getHostContext() as common.UIAbilityContext), demoPhoto ? 'sample' : 'photo', false);
+      } catch { this.canPractice = false; }
+      this.narrate(found.length ? '点照片里想听的那行字。想听一段，点下面的“读几行”。' +
+        (this.canPractice ? '也可以先点自己认词。' : '') :
         (!this.supportsOCR ? '这是示例照片。这台设备不能识别照片里的字。' :
         failedOCR ? '这次没能识别照片里的字。可以返回重选。' : '这张照片里没认出字，可以换张照片。'));
     } catch (e) {
@@ -131,6 +147,8 @@ struct Index {
   private play(): void {
     if (!this.chosen.length) return;
     const text = this.chosen.map((i: number) => this.lines[i].text).join('');
+    this.silentSelection = false;
+    lessons.forEach(w => { if (text.includes(w.text)) this.cuedWords.add(w.text); });
     this.hint = text;
     this.voice.say(text, ok => {
       this.hint = ok ? text : '朗读暂不可用，可以重试。';
@@ -144,7 +162,25 @@ struct Index {
         this.lines.length ? '这里选不准。请点在一行字的边框里面。' : '这张照片还没有可朗读的文字。可以换张照片。');
       return;
     }
-    if (!this.pickingRange) { this.chosen = [i]; this.play(); return; }
+    if (!this.pickingRange) {
+      this.chosen = [i];
+      if (this.choosingPractice) {
+        this.choosingPractice = false; this.silentSelection = true;
+        const source = this.lines[i].text;
+        try {
+          const rows = readBook(this.getUIContext().getHostContext() as common.UIAbilityContext);
+          const q = noticeQuestion(source, rows, this.samplePhoto ? 'sample' : 'photo', false);
+          if (q) {
+            const target = rows.find(w => w.added === q.wordId)!.text;
+            q.priorCue = this.cuedWords.has(target);
+            this.cuedWords.add(target);
+            this.getUIContext().getRouter().pushUrl({ url: 'pages/Review', params: q }); return;
+          }
+        } catch { /* Reading the original remains available. */ }
+        this.narrate('这行没有能练的词。点听原文就能听。');
+      } else this.play();
+      return;
+    }
     if (this.start < 0) {
       this.start = i;
       this.chosen = [i];
@@ -208,18 +244,27 @@ struct Index {
           if (e.fingerList.length) this.tap(e.fingerList[0].localX, e.fingerList[0].localY);
         }))
         Row({ space: 8 }) {
-          Button(this.pickingRange ? '取消选段' : '读几行').enabled(!this.busy && this.lines.length > 0)
+          Button(this.pickingRange ? '取消选段' : '读几行').enabled(!this.busy && !this.choosingPractice && this.lines.length > 0)
             .onClick(() => this.range())
-          Button('重听').enabled(!this.busy && !this.pickingRange && this.chosen.length > 0).onClick(() => this.play())
+          Button(this.silentSelection ? '听原文' : '重听').enabled(!this.busy && !this.pickingRange && !this.choosingPractice && this.chosen.length > 0).onClick(() => this.play())
           Button('停止').onClick(() => { this.voice.stop(); this.hint = '已停止'; })
         }
-        if (!this.busy && !this.pickingRange && this.chosen.length > 0) {
+        if (this.canPractice && !this.busy && !this.pickingRange) {
+          Button(this.choosingPractice ? '取消认词' : '自己认词').onClick(() => {
+            this.choosingPractice = !this.choosingPractice;
+            this.narrate(this.choosingPractice ? '点想认的那一行。这次先不读给你听。' : '点想听的那一行。');
+          })
+        }
+        if (!this.busy && !this.pickingRange && !this.choosingPractice && this.chosen.length > 0) {
           Text(this.chosen.map((i: number) => this.lines[i].text).join('')).id('selectedOriginal')
             .fontSize(18).maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })
           Button('听解释或学词').onClick(() => {
             this.voice.stop();
+            const source = this.chosen.map((i: number) => this.lines[i].text).join('');
+            const priorCues = Array.from(this.cuedWords);
+            lessons.forEach(w => { if (source.includes(w.text)) this.cuedWords.add(w.text); });
             this.getUIContext().getRouter().pushUrl({ url: 'pages/Lesson', params: {
-              source: this.chosen.map((i: number) => this.lines[i].text).join('')
+              source: source, samplePhoto: this.samplePhoto, priorCues: priorCues
             } })
           })
         }

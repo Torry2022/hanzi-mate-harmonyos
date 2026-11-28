@@ -17,3 +17,17 @@ export function canExtend(words: SourceWord[], first: number, last: number): boo
   return first >= 0 && first <= last && last + 1 < words.length &&
     words[last].end === words[last+1].start && words[last+1].end - words[first].start <= 32;
 }
+
+// ICU may return 认 / 领. Match the saved spelling across whole adjacent
+// tokens, never part of another token or across a gap in the original.
+export function firstWholeTerm(words: SourceWord[], allowed: string[]): SourceWord | undefined {
+  for (let i = 0; i < words.length; i++) {
+    let text = words[i].text;
+    for (let j = i; ; j++) {
+      if (allowed.includes(text)) return { start: words[i].start, end: words[j].end, text: text };
+      if (!allowed.some(s => s.startsWith(text)) || !canExtend(words, i, j)) break;
+      text += words[j+1].text;
+    }
+  }
+  return undefined;
+}

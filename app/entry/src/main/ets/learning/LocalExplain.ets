@@ -8,10 +8,17 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 
 interface Asset { name: string; chunks: number; size: number; hash: string }
 @Concurrent
-function infer(path: string, source: string, glossary: string): string { return nativeModel.explain(path, source, glossary); }
+function infer(path: string, source: string, glossary: string, ticket: number): string {
+  return nativeModel.explain(path, source, glossary, ticket);
+}
 
-let working: boolean = false;
-async function unpack(ctx: common.Context): Promise<string> {
+let running: Promise<string> | undefined = undefined;
+let activeTicket: number = -1;
+export function cancelExplanation(): void { nativeModel.ticket(true); }
+function checkTicket(ticket: number): void {
+  if (ticket !== nativeModel.ticket(false)) throw new Error('explanation cancelled');
+}
+async function unpack(ctx: common.Context, ticket: number): Promise<string> {
   const res = ctx.resourceManager;
   const assets: Asset[] = JSON.parse(util.TextDecoder.create('utf-8').decodeToString(
     await res.getRawFileContent('local-model/manifest.json'))) as Asset[];
@@ -23,6 +30,7 @@ async function unpack(ctx: common.Context): Promise<string> {
     const out = fs.openSync(path + '.part', fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
     try {
       for (let i = 0; i < a.chunks; i++) {
+        checkTicket(ticket);
         const bytes = await res.getRawFileContent('local-model/' + a.name + '.' + i);
         const written = await fs.write(out.fd, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
         if (written !== bytes.byteLength) throw new Error('short model write');
@@ -34,27 +42,38 @@ async function unpack(ctx: common.Context): Promise<string> {
   return folder + '/config.json';
 }
 
-async function generateNotice(path: string, text: string): Promise<string> {
+async function generateNotice(path: string, text: string, ticket: number = nativeModel.ticket(false)): Promise<string> {
   const glossary = meaningsInNotice(text).map(w => w.text + '：' + w.meaning).join('');
-  try { return finalText(await taskpool.execute(infer, path, text, glossary) as string); }
+  try { return finalText(await taskpool.execute(infer, path, text, glossary, ticket) as string); }
   catch (e) {
+    checkTicket(ticket);
     const reason = (e as Error).message.includes('Generation incomplete') ? 'incomplete' : 'not available';
     hilog.warn(0x0000, 'HanziReader', 'Local generation: %{public}s', reason);
     throw new Error('local generation ' + reason);
   }
 }
 
+async function run(ctx: common.Context, text: string, ticket: number): Promise<string> {
+  const path = await unpack(ctx, ticket);
+  checkTicket(ticket);
+  const result = await generateNotice(path, text, ticket);
+  checkTicket(ticket);
+  if (!usableExplanation(text, result)) {
+    hilog.info(0x0000, 'HanziReader', 'Local explanation rejected, answer length=%{public}d', result.length);
+    throw new Error('unsupported or echoed explanation');
+  }
+  return result;
+}
 export async function explainLocal(ctx: common.Context, text: string): Promise<string> {
-  if (working) throw new Error('previous request busy');
   if (!nativeModel.available() || !text.trim() || text.length > 600) throw new Error('not ready');
-  working = true;
-  try {
-    const path = await unpack(ctx);
-    const result = await generateNotice(path, text);
-    if (!usableExplanation(text, result)) {
-      hilog.info(0x0000, 'HanziReader', 'Local explanation rejected, answer length=%{public}d', result.length);
-      throw new Error('unsupported or echoed explanation');
-    }
-    return result;
-  } finally { working = false; }
+  const ticket = nativeModel.ticket(false);
+  if (running) {
+    if (activeTicket === ticket) throw new Error('previous request busy');
+    try { await running; } catch { /* Allow a replacement once the cancelled worker has released its model. */ }
+    checkTicket(ticket);
+    if (activeTicket === ticket) throw new Error('previous request busy');
+  }
+  activeTicket = ticket;
+  running = run(ctx,text,ticket);
+  try { return await running; } finally { running = undefined; activeTicket = -1; }
 }

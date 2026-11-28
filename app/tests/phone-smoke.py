@@ -9,9 +9,11 @@ BUNDLE = "org.hanzimate.reader"
 parser = argparse.ArgumentParser()
 parser.add_argument("target", help="HDC loopback target, e.g. 127.0.0.1:15567")
 parser.add_argument("--explain", action="store_true", help="wait for real on-device generation on the owned sample")
+parser.add_argument("--cancel-explanation", action="store_true", help="interrupt real generation with original playback then explain a different notice")
 parser.add_argument("--ocr", action="store_true", help="hit two rows in the real two-column sample image")
 parser.add_argument("--no-ocr", action="store_true", help="on an unsupported emulator check the explanation, public photo and exit; never counts as successful OCR")
 parser.add_argument("--source-word", action="store_true", help="save a word outside the built-in lessons")
+parser.add_argument("--selected-meaning", action="store_true", help="hear a selected source term without requesting a full model explanation")
 parser.add_argument("--sound", action="store_true", help="check the real system voice listing and preview callback")
 parser.add_argument("--family-names", action="store_true", help="enter two fictitious names, check spelling, restart and browse")
 parser.add_argument("--browse-family-fixtures", action="store_true", help="browse the saved synthetic pair without opening a keyboard")
@@ -21,6 +23,7 @@ parser.add_argument("--deny-microphone", action="store_true", help="on the test 
 parser.add_argument("--paged-browse", action="store_true", help="with the saved family pair and sample word, test returning to a later group")
 parser.add_argument("--answer-first-review", action="store_true", help="on a fresh test book, answer the saved word's first listening question")
 parser.add_argument("--review-intervals", action="store_true", help="on the known synthetic test book only, check review outcomes and restart")
+parser.add_argument("--notice-practice", action="store_true", help="recognize a saved word in a different authored notice, leave before answering and hear the answer on request")
 args = parser.parse_args()
 if args.ocr and args.no_ocr:
     parser.error("Select either the real OCR path or the unsupported-device path.")
@@ -248,11 +251,34 @@ def generation():
         time.sleep(.5)
     else:
         raise AssertionError("timed out waiting for local model")
+if args.selected_meaning:
+    tap("换份示例")
+    tap("从原文选词")
+    tap("施工")
+    tap("听这个词的意思")
+    find("施工，正在干工程活。")
+    tap("返回原文")
+    find("东门施工，行人请从西门绕行。")
+    tap("换份示例")
+    tap("换份示例")
+    find("试读 · 失物招领")
+    print("PASS: selected exactly 施工, requested its authored meaning, returned to the same notice without requesting whole-notice generation", flush=True)
+if args.cancel_explanation:
+    tap("听解释")
+    find(re.compile("正在解释。想先听原文.*"))
+    tap("听原文")
+    tap("换份示例")
+    after = generation()
+    assert after.startswith(("这段话的意思是：","这次没能解释整段")), after
+    print("PASS: interrupted the first notice, second notice processed without a busy message or stale result", flush=True)
+    tap("换份示例")
+    tap("换份示例")
 if args.explain:
     first = generation()
     tap("换份示例")
     second = generation()
     assert all(s.startswith("这段话的意思是：") for s in (first, second)), "a sample did not receive a generated explanation"
+    tap("换份示例")
     tap("换份示例")
 word = "钥匙" if args.source_word else "认领"
 if args.source_word:
@@ -291,6 +317,42 @@ if args.answer_first_review:
 tap("回首页")
 find("读生活文字")
 print("PASS: save sample word, restart ability/process, find and hear word request, enter and exit review")
+if args.notice_practice:
+    tap("读生活文字")
+    tap("试读一张告示")
+    tap("换份示例")
+    tap("换份示例")
+    other = "失物架上有一副眼镜，请到值班室认领。"
+    find(other)
+    find("这份告示里有字词本里的词。可以听原文，也可以先自己认一个词。")
+    tap("自己认一个词")
+    find("在示例里认词")
+    find("看字选音")
+    assert find("确认选择")["enabled"] in (False, "false")
+    tap(re.compile(r"1\s+试听"))
+    tap("返回原文")
+    find(other)
+    tap("听原文")
+    tap("自己认一个词")
+    for index in range(1, 4):
+        tap(re.compile(str(index) + r"\s+试听"))
+        tap("确认选择")
+        try:
+            find("选对了。认领。把自己丢的东西领回来。")
+            break
+        except AssertionError:
+            tap("再试一次")
+    else:
+        raise AssertionError("none of the three pronunciations matched the saved word")
+    tap("返回原文")
+    tap("自己认一个词")
+    tap("听答案")
+    find("这个词是认领。把自己丢的东西领回来。")
+    tap("返回原文")
+    find(other)
+    tap("回首页")
+    find("读生活文字")
+    print("PASS: same saved word in a different sample, optional audio choices, exit to exact notice, original playback and explicit answer", flush=True)
 if args.remove_test_word:
     term = "小区"
     def save_fresh():
