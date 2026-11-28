@@ -4,6 +4,7 @@ import { matches } from '../../../main/ets/learning/SpokenLookup';
 import { makeWord } from '../../../main/ets/learning/Words';
 import { recogniseName } from './SpokenNameFixture';
 import nativeReader from 'libreader_model.so';
+import { checkOrientation } from './PhotoOrientation';
 
 // These public fixtures are compiled into the test module only. No user photo,
 // query, contact or saved word is read. Expected facts never enter the prompt.
@@ -13,6 +14,10 @@ export default class OpenHarmonyTestRunner implements TestRunner {
     const d = abilityDelegatorRegistry.getAbilityDelegator();
     const params = abilityDelegatorRegistry.getArguments().parameters;
     const suite = params['class'] || params['-s class'];
+    if (suite === 'PhotoOrientation') {
+      try { await checkOrientation(); } catch (e) { await d.finishTest('PHOTO_ORIENTATION ' + (e as Error).message, 1); }
+      return;
+    }
     if (suite === 'CancelNotice') {
       try {
         const ctx = d.getAppContext().createModuleContext('entry');

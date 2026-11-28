@@ -3,6 +3,17 @@ import { fileIo as fs } from '@kit.CoreFileKit';
 import { textRecognition } from '@kit.CoreVisionKit';
 import { LineBox } from './Selection';
 
+// JPEG pixels can be stored sideways or mirrored. The decoder returns the
+// stored raster; orient it once, before either OCR or the photo view sees it.
+async function jpegOrientation(src: image.ImageSource): Promise<number> {
+  try {
+    const value = (await src.getImageProperty(image.PropertyKey.ORIENTATION)).trim().toLowerCase();
+    if (/^[1-8]$/.test(value)) return Number(value);
+    const tags = ['top-left','top-right','bottom-right','bottom-left','left-top','right-top','right-bottom','left-bottom'];
+    return Math.max(1, tags.indexOf(value) + 1);
+  } catch { return 1; } // An ordinary JPEG need not have any Exif metadata.
+}
+
 export async function decodePhoto(uri: string): Promise<image.PixelMap> {
   const file = await fs.open(uri, fs.OpenMode.READ_ONLY);
   try {
@@ -10,11 +21,21 @@ export async function decodePhoto(uri: string): Promise<image.PixelMap> {
     try {
       const info = await src.getImageInfo();
       const ratio = Math.min(1, 2560 / Math.max(info.size.width, info.size.height));
-      return await src.createPixelMap({
+      const orientation = info.mimeType === 'image/jpeg' ? await jpegOrientation(src) : 1;
+      const map = await src.createPixelMap({
+        editable: orientation !== 1,
         desiredPixelFormat: image.PixelMapFormat.RGBA_8888,
         desiredSize: { width: Math.max(1, Math.round(info.size.width * ratio)),
           height: Math.max(1, Math.round(info.size.height * ratio)) }
       });
+      try {
+        if (orientation === 2 || orientation === 5 || orientation === 7) await map.flip(true, false);
+        if (orientation === 4) await map.flip(false, true);
+        if (orientation === 3) await map.rotate(180);
+        if (orientation === 6 || orientation === 7) await map.rotate(90);
+        if (orientation === 5 || orientation === 8) await map.rotate(270);
+        return map;
+      } catch (e) { await map.release(); throw e as Error; }
     } finally { await src.release(); }
   } finally { await fs.close(file); }
 }
