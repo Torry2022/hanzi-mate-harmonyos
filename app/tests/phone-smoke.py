@@ -11,6 +11,7 @@ parser.add_argument("target", help="HDC loopback target, e.g. 127.0.0.1:15567")
 parser.add_argument("--explain", action="store_true", help="wait for real on-device generation on the owned sample")
 parser.add_argument("--ocr", action="store_true", help="hit two rows in the real two-column sample image")
 parser.add_argument("--source-word", action="store_true", help="save a word outside the built-in lessons")
+parser.add_argument("--sound", action="store_true", help="check the real system voice listing and preview callback")
 parser.add_argument("--answer-first-review", action="store_true", help="on a fresh test book, answer the saved word's first listening question")
 args = parser.parse_args()
 if not re.fullmatch(r"127\.0\.0\.1:\d+", args.target):
@@ -51,6 +52,47 @@ def tap(label):
 
 assert "emulator" in shell("param", "get", "const.product.model").lower()
 shell("aa", "start", "-b", BUNDLE, "-a", "EntryAbility")
+if args.sound:
+    tap("朗读声音")
+    def preview(label, expected):
+        tap(label)
+        deadline = time.monotonic() + 18
+        while True:
+            try:
+                find(expected)
+                return
+            except AssertionError:
+                if time.monotonic() >= deadline:
+                    raise
+    try:
+        choice = find(re.compile(r"试听：.*（当前）"))
+    except AssertionError:
+        find("暂时查不到本机的朗读声音。原来的设置没有变。")
+        print("Sound: offline voice catalogue unavailable; preview not verified", flush=True)
+    else:
+        single = False
+        try:
+            find("这台设备目前只有一种普通话声音，可以试听。")
+            single = True
+        except AssertionError:
+            find("点一个声音试听，听完再决定是否使用。")
+        original = choice["text"].removesuffix("（当前）")
+        preview(choice["text"], "这是当前使用的声音。")
+        print("Sound: " + choice["text"] + ", playback complete; single voice: " + str(single), flush=True)
+        if not single:
+            other = find(re.compile(r"试听：(?!.*（当前）).+"))["text"]
+            preview(other, "用这个声音")
+            tap("用这个声音")
+            find(other + "（当前）")
+            shell("aa", "force-stop", BUNDLE)
+            shell("aa", "start", "-b", BUNDLE, "-a", "EntryAbility")
+            tap("朗读声音")
+            find(other + "（当前）")
+            preview(original, "用这个声音")
+            tap("用这个声音")
+            find(original + "（当前）")
+            print("Sound: a second voice persisted across restart; original restored", flush=True)
+    tap("回首页")
 tap("读生活文字")
 tap("试读一张告示")
 if args.ocr:

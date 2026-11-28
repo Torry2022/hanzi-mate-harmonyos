@@ -21,7 +21,7 @@ struct Home {
     this.voice.stop();
     this.getUIContext().getRouter().pushUrl({ url: 'pages/' + page });
   }
-  onPageHide(): void { this.voice.stop(); }
+  onPageHide(): void { this.voice.close(); }
   aboutToDisappear(): void { this.voice.close(); }
 
   @Builder task(icon: Resource, title: string, page: string) {
@@ -41,6 +41,7 @@ struct Home {
         this.task($r('sys.symbol.camera'), '读生活文字', 'Index')
         this.task($r('sys.symbol.book'), '我的字词本', 'Book')
         this.task($r('sys.symbol.speaker_wave_2'), '复习字词', 'Review')
+        Button('朗读声音').onClick(() => this.go('Sound'))
       }.width('100%').constraintSize({ maxWidth: 440 }).padding(20)
     }.width('100%').height('100%').justifyContent(FlexAlign.Center)
   }
