@@ -29,3 +29,18 @@ test('rejects cross-column endpoints, invalid IDs, and ambiguous same-row hits i
   assert.deepEqual(span(lines,-1,2),[]);
   assert.deepEqual(span([...lines,{text:'另一块文字',x:85,y:83,w:80,h:26}],2,0),[]);
 });
+test('overlapping OCR boxes do not select the first one by accident', () => {
+  const boxes = [lines[2], {text:'其他文字',x:80,y:89,w:70,h:19}];
+  const v = fit(800,400,800,400);
+  assert.equal(hit(boxes,v,90,96),-1);
+  assert.equal(hit(boxes,v,60,96),0);
+});
+test('a short last line must not hide an indented condition between the endpoints', () => {
+  const boxes = [{text:'周六开放，',x:40,y:10,w:320,h:28},
+                 {text:'下雨除外。',x:160,y:50,w:140,h:28},
+                 {text:'请留意。',x:40,y:90,w:85,h:28},
+                 {text:'邻栏海报',x:420,y:50,w:120,h:28}];
+  assert.deepEqual(span(boxes,2,0),[0,1,2]);
+  boxes[3].x=348; // An apparent side column straddles the notice edge. Ask for reselection.
+  assert.deepEqual(span(boxes,0,2),[]);
+});

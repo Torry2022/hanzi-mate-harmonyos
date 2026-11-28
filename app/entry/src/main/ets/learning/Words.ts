@@ -21,15 +21,87 @@ export const lessons: LessonItem[] = [
     options: ['领取', '认领', '招领'], scene: '服务台有一把雨伞，请失主前来认领。' },
   { text: '绕行', meaning: '这条路走不了，换一条路走。', example: '前方施工，请行人绕行。',
     options: ['通行', '绕行', '行人'], scene: '路面维修，车辆请绕行。' },
-  { text: '冷藏', meaning: '放在冰箱的冷藏室里保存，不是放进冷冻室。', example: '这瓶果汁开封后请冷藏。',
+  { text: '冷藏', meaning: '放进冰箱里保鲜，不是把它冻起来。', example: '这瓶果汁开封后请冷藏。',
     options: ['冷藏', '冷冻', '保存'], scene: '鲜奶请冷藏保存。' }
 ];
+interface NoticeTerm { text: string; meaning: string }
+// A term can help explain a notice without becoming a lesson or a quiz.
+const noticeTerms: NoticeTerm[] = [
+  { text: '失主', meaning: '丢了东西的人。' },
+  { text: '施工', meaning: '正在干工程活。' },
+  { text: '恢复办理', meaning: '之前停了一阵，现在又能办了。' },
+  { text: '暂停办理', meaning: '暂时不能办了。' }
+];
+export function meaningsInNotice(source: string): NoticeTerm[] {
+  const known: NoticeTerm[] = lessons.map(w => ({text: w.text, meaning: w.meaning}));
+  return known.concat(noticeTerms).filter(w => source.includes(w.text));
+}
 export function makeWord(text: string, note: string, now: number): Word {
   return { text: text.trim(), note: note.trim(), added: now, tries: 0, last: 0 };
 }
-export function orderForReview(words: Word[]): Word[] {
-  return words.slice()
-    .sort((a: Word, b: Word) => a.last - b.last || a.added - b.added);
+export function needsNewEntry(w: Word, text: string): boolean {
+  return w.text !== text.trim() && (!!w.last || w.tries > 0 || !!w.history?.length);
+}
+// Never transfer practice for one written form to a different one. The caller
+// must explicitly offer saving a separate entry before taking that path.
+export function correctEntry(rows: Word[], id: number, text: string, note: string,
+  saveSeparate: boolean, now: number): Word | undefined {
+  const old = rows.find(w => w.added === id);
+  text = text.trim(); note = note.trim();
+  if (!old || !text || rows.some(w => w.added !== id && w.text === text && w.note === note)) return undefined;
+  if (needsNewEntry(old, text) !== saveSeparate) return undefined;
+  if (!saveSeparate) { old.text = text; old.note = note; return old; }
+  const next = makeWord(text, note, Math.max(now, ...rows.map(w => w.added + 1)));
+  rows.push(next);
+  return next;
+}
+// Use local calendar days: a late evening practice can be due the next morning.
+function morning(time: number, days: number = 0): number {
+  const d = new Date(time);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime();
+}
+interface ReviewPlan { due: number; mode: number }
+export function reviewPlan(w: Word): ReviewPlan {
+  const cycle = lessons.some(l => l.text === w.text && !!l.scene) ? [0,1,0,2] : [0,1];
+  let due = morning(w.added), step = 0, creditedDay = -1, helpedDay = -1;
+  const history: Practice[] = w.history?.length ? w.history :
+    w.last ? [{ when: w.last, mode: 0, outcome: w.lastResult ?? 'unknown' }] : [];
+  for (const p of history) {
+    const day = morning(p.when);
+    if (p.outcome === 'skip') { due = Math.max(due, morning(p.when, 1)); continue; }
+    if (p.outcome === 'correct' || p.outcome === 'repeat-correct') {
+      if (day !== creditedDay && day !== helpedDay && p.outcome === 'correct') {
+        due = morning(p.when, 3); creditedDay = day; step++;
+      }
+    } else {
+      // A retry, a revealed answer or an error warrants another visit, but
+      // does not advance to a new question type or count as independent success.
+      due = morning(p.when, 1); helpedDay = day;
+    }
+  }
+  return { due: due, mode: cycle[step % cycle.length] };
+}
+interface ReviewEntry { word: Word; plan: ReviewPlan }
+export function orderForReview(words: Word[], now: number = Date.now(), includeEarly: boolean = false): Word[] {
+  const today = morning(now);
+  const entries: ReviewEntry[] = words.map((word: Word): ReviewEntry => ({word: word, plan: reviewPlan(word)}));
+  return entries.filter(e => includeEarly || e.plan.due <= today)
+    .sort((a, b) => Number(a.plan.due > today) - Number(b.plan.due > today) ||
+      a.plan.due - b.plan.due || a.word.last - b.word.last || a.word.added - b.word.added)
+    .map(e => e.word);
+}
+export function recordPractice(row: Word, mode: number, action: string, correct: boolean, retry: boolean, now: number): void {
+  const prior = (row.history ?? []).some(p => p.outcome !== 'skip' && morning(p.when) === morning(now)) ||
+    (!!row.last && !row.history?.length && row.lastResult !== 'skip' && morning(row.last) === morning(now));
+  if (!row.history?.length && row.last) {
+    row.history = [{ when: row.last, mode: 0, outcome: row.lastResult ?? 'unknown' }];
+  }
+  if (!row.history) row.history = [];
+  const result = correct ? 'correct' : 'incorrect';
+  const outcome = action !== 'answer' ? action : (retry ? 'retry-' : prior ? 'repeat-' : '') + result;
+  if (action === 'answer' && !retry) row.tries++;
+  row.last = now; row.lastResult = outcome;
+  row.history.push({ when: now, mode: mode, outcome: outcome });
 }
 export function exerciseFor(w: Word): LessonItem {
   const known = lessons.find(l => l.text === w.text);

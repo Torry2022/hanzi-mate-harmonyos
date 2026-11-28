@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { lessons, LessonItem, makeWord } from '../learning/Words';
+import { lessons, LessonItem, makeWord, meaningsInNotice } from '../learning/Words';
 import { readBook, writeBook } from '../learning/WordStore';
 import { Voice } from '../reading/Voice';
 import { explainLocal } from '../learning/LocalExplain';
@@ -46,7 +46,7 @@ struct Lesson {
         if ((e as Error).message === 'previous request busy') {
           this.say('上一段还没处理完，可以先听原文。');
         } else {
-          const items = this.items();
+          const items = meaningsInNotice(this.source);
           this.say('这次没能解释整段。' + (items.length ? '已有词义：' + items[0].text + '，' + items[0].meaning : '可以重听原文。'));
         }
       }

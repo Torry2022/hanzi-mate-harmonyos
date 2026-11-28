@@ -22,7 +22,14 @@ export function hit(lines: LineBox[], view: ViewBox, x: number, y: number): numb
   if (view.scale <= 0) return -1;
   const px = (x - view.x) / view.scale;
   const py = (y - view.y) / view.scale;
-  return lines.findIndex((l: LineBox) => px >= l.x && px <= l.x + l.w && py >= l.y && py <= l.y + l.h);
+  let match = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (px < l.x || px > l.x + l.w || py < l.y || py > l.y + l.h) continue;
+    if (match >= 0) return -1; // Shared pixels do not tell us which line was meant.
+    match = i;
+  }
+  return match;
 }
 
 function aligned(a: LineBox, b: LineBox): boolean {
@@ -38,12 +45,14 @@ export function span(lines: LineBox[], first: number, last: number): number[] {
   const a = lines[first], b = lines[last];
   if (!aligned(a, b)) return [];
   const midA = a.y + a.h / 2, midB = b.y + b.h / 2;
-  const left = Math.max(a.x, b.x), right = Math.min(a.x + a.w, b.x + b.w);
+  const left = Math.min(a.x, b.x), right = Math.max(a.x + a.w, b.x + b.w);
   const ids: number[] = [];
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i], mid = l.y + l.h / 2;
-    if (mid >= Math.min(midA, midB) && mid <= Math.max(midA, midB) &&
-      l.x < right && l.x + l.w > left) ids.push(i);
+    if (mid < Math.min(midA, midB) || mid > Math.max(midA, midB) ||
+      l.x >= right || l.x + l.w <= left) continue;
+    if (!aligned(l, a) && !aligned(l, b)) return [];
+    ids.push(i);
   }
   ids.sort((i: number, j: number) => lines[i].y - lines[j].y);
   for (let k = 1; k < ids.length; k++) {

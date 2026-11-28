@@ -2,7 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { taskpool, util } from '@kit.ArkTS';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import nativeModel from 'libreader_model.so';
-import { lessons } from './Words';
+import { meaningsInNotice } from './Words';
 import { finalText, usableExplanation } from './ExplainCheck';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
@@ -34,21 +34,23 @@ async function unpack(ctx: common.Context): Promise<string> {
   return folder + '/config.json';
 }
 
+async function generateNotice(path: string, text: string): Promise<string> {
+  const glossary = meaningsInNotice(text).map(w => w.text + '：' + w.meaning).join('');
+  try { return finalText(await taskpool.execute(infer, path, text, glossary) as string); }
+  catch (e) {
+    const reason = (e as Error).message.includes('Generation incomplete') ? 'incomplete' : 'not available';
+    hilog.warn(0x0000, 'HanziReader', 'Local generation: %{public}s', reason);
+    throw new Error('local generation ' + reason);
+  }
+}
+
 export async function explainLocal(ctx: common.Context, text: string): Promise<string> {
   if (working) throw new Error('previous request busy');
   if (!nativeModel.available() || !text.trim() || text.length > 600) throw new Error('not ready');
   working = true;
   try {
     const path = await unpack(ctx);
-    const glossary = lessons.filter(w => text.includes(w.text)).map(w => w.text + '就是' + w.meaning).join('');
-    let raw: string = '';
-    try { raw = await taskpool.execute(infer, path, text, glossary) as string; }
-    catch (e) {
-      const reason = (e as Error).message.includes('Generation incomplete') ? 'incomplete' : 'not available';
-      hilog.warn(0x0000, 'HanziReader', 'Local generation: %{public}s', reason);
-      throw new Error('local generation failed');
-    }
-    const result = finalText(raw);
+    const result = await generateNotice(path, text);
     if (!usableExplanation(text, result)) {
       hilog.info(0x0000, 'HanziReader', 'Local explanation rejected, answer length=%{public}d', result.length);
       throw new Error('unsupported or echoed explanation');

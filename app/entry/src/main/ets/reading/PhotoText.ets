@@ -19,8 +19,7 @@ export async function decodePhoto(uri: string): Promise<image.PixelMap> {
   } finally { await fs.close(file); }
 }
 
-export async function readLines(map: image.PixelMap): Promise<LineBox[]> {
-  if (!canIUse('SystemCapability.AI.OCR.TextRecognition')) throw new Error('OCR service unavailable');
+async function recognize(map: image.PixelMap): Promise<LineBox[]> {
   const result = await textRecognition.recognizeText({ pixelMap: map });
   const lines: LineBox[] = [];
   for (const block of result.blocks) {
@@ -33,4 +32,18 @@ export async function readLines(map: image.PixelMap): Promise<LineBox[]> {
     }
   }
   return lines;
+}
+
+// A second reader page can open while an abandoned photo is still being processed.
+// Keep init, recognition and release together; never share a previous photo's result.
+let recognizing: boolean = false;
+export async function readLines(map: image.PixelMap): Promise<LineBox[]> {
+  if (!canIUse('SystemCapability.AI.OCR.TextRecognition')) throw new Error('OCR service unavailable');
+  if (recognizing) throw new Error('OCR service busy');
+  recognizing = true;
+  try {
+    if (!await textRecognition.init()) throw new Error('OCR initialization failed');
+    try { return await recognize(map); }
+    finally { await textRecognition.release(); }
+  } finally { recognizing = false; }
 }

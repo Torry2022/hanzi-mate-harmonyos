@@ -3,7 +3,15 @@ export function finalText(raw: string): string {
   const end = raw.lastIndexOf('</think>');
   let s = (end >= 0 ? raw.slice(end + 8) : raw).trim();
   if (s.includes('<think>')) return '';
-  return s.replace(/^(改写|解释|回答)[：:]\s*/, '').trim();
+  s = s.replace(/^(改写|解释|回答)[：:]\s*/, '').trim();
+  // The UI and voice engine consume plain text, not Markdown. Keep inner
+  // quotation marks (e.g. the name on a sign); remove only whole-answer wrappers.
+  while (s.length >= 2) {
+    if (s.startsWith('“') && s.endsWith('”')) s = s.slice(1,-1).trim();
+    else if (s.length >= 4 && s.startsWith('**') && s.endsWith('**')) s = s.slice(2,-2).trim();
+    else break;
+  }
+  return s;
 }
 // Conservative rejection checks; passing is not proof that every statement is correct.
 export function usableExplanation(source: string, out: string): boolean {
@@ -23,6 +31,17 @@ export function usableExplanation(source: string, out: string): boolean {
   const times = /[0-9一二三四五六七八九十两]+[年月日号点时分]|[0-9]{1,2}[:：][0-9]{2}|(?:周|星期)[一二三四五六日天]/g;
   const timeKey = (s: string): string => (s.match(times) ?? []).join('|').replace(/星期/g, '周').replace(/周天/g, '周日').replace(/号/g, '日').replace(/时/g, '点').replace(/：/g, ':');
   if (timeKey(source) !== timeKey(out)) return false;
+  // Keeping the same clock reading is not enough: "9点前" and "9点起"
+  // tell the listener to arrive on opposite sides of it. Compare each time in order.
+  const windows = (s: string): string[] => (s.match(/(?:不晚于|不早于|截至|截止到?|从)?(?:周[一二三四五六日天]|星期[一二三四五六日天])?(?:[0-9一二三四五六七八九十两]+点(?:半|[0-9一二三四五六七八九十两]+分)?|[0-9]{1,2}[:：][0-9]{2})(?:之[前后]|以[前后]|开始|为止|[前后起])?/g) ?? [])
+    .map(v => /前$/.test(v) ? 'before' : /后$/.test(v) ? 'after' :
+      /为止$|^(?:不晚于|截至|截止)/.test(v) ? 'until' : /起$|开始$|^(?:不早于|从)/.test(v) ? 'from' : 'at');
+  // Consider bare clock readings too, so a new cutoff cannot silently replace
+  // an ordinary appointment time. Do not strip a real restriction just to pass.
+  if (windows(source).join('|') !== windows(out).join('|')) return false;
+  // E.g. changing “9点起” to “9点开始” alone leaves the difficult notice untouched.
+  const withoutClockEdit = (s: string): string => clean(s.replace(/(点|分)(?:起|开始)/g, '$1').replace(/星期/g, '周')).replace(/可以/g,'');
+  if (/[点分](?:起|开始)/.test(source) && withoutClockEdit(source) === withoutClockEdit(out)) return false;
   if (source.includes('行人') && !/行人|走路的人|步行的人/.test(out)) return false;
   if (!source.includes('行人') && out.includes('行人')) return false;
   if (!/交给|交到|送到|转交/.test(source) && /交给|交到|送到|转交/.test(out)) return false;

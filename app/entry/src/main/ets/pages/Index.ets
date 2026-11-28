@@ -26,9 +26,15 @@ struct Index {
   private revision: number = 0;
   private voice: Voice = new Voice();
   private visible: boolean = true;
+  private supportsOCR: boolean = canIUse('SystemCapability.AI.OCR.TextRecognition');
+  private entryGuide(): string {
+    return this.supportsOCR ? '上面拍照，中间选手机里已有的照片，也可以试读一张示例告示。' :
+      '这台设备不能识别照片里的字。可以试读一张示例告示，或者回首页。';
+  }
   aboutToAppear(): void {
     const p = this.getUIContext().getRouter().getParams() as ReaderParams;
     if (p?.demoPhoto) this.choose(false, true);
+    else this.narrate(this.entryGuide());
   }
 
   private view(): ViewBox { return fit(this.iw, this.ih, this.widthVp, this.heightVp); }
@@ -55,6 +61,7 @@ struct Index {
   onBackPress(): boolean {
     if (!this.photo && !this.busy) return false;
     this.reset();
+    this.narrate(this.entryGuide());
     return true;
   }
 
@@ -111,7 +118,8 @@ struct Index {
       this.start = -1;
       this.pickingRange = false;
       this.narrate(found.length ? '点照片里想听的那行字。想听一段，点下面的“读几行”。' :
-        (failedOCR ? '照片已打开，但当前设备没能完成文字识别。' : '这张照片里没认出字，可以换张照片。'));
+        (!this.supportsOCR ? '这是示例照片。这台设备不能识别照片里的字。' :
+        failedOCR ? '这次没能识别照片里的字。可以返回重选。' : '这张照片里没认出字，可以换张照片。'));
     } catch (e) {
       hilog.warn(0x0000, 'HanziReader', 'Photo stage=%{public}s code=%{public}d', step, (e as BusinessError).code);
       if (turn === this.revision) this.narrate('这次没能读到照片，可以重新选图。');
@@ -132,7 +140,8 @@ struct Index {
     if (this.busy) return;
     const i = hit(this.lines, this.view(), x, y);
     if (i < 0) {
-      this.narrate(this.lines.length ? '这里没有认出的文字，请点带边框的字。' : '这张照片还没有可朗读的文字。可以换张照片。');
+      this.narrate(!this.supportsOCR ? '这台设备不能识别照片里的字。' :
+        this.lines.length ? '这里选不准。请点在一行字的边框里面。' : '这张照片还没有可朗读的文字。可以换张照片。');
       return;
     }
     if (!this.pickingRange) { this.chosen = [i]; this.play(); return; }
@@ -169,14 +178,19 @@ struct Index {
     Column({ space: 12 }) {
       if (!this.photo) {
         Text('读生活文字').fontSize(30)
-        Button('拍照读文字').enabled(!this.busy).onClick(() => this.choose(true))
-        Button('从图库读文字').enabled(!this.busy).onClick(() => this.choose())
+        if (this.supportsOCR) {
+          Button('拍照读文字').enabled(!this.busy).onClick(() => this.choose(true))
+          Button('从图库读文字').enabled(!this.busy).onClick(() => this.choose())
+        }
         Button('试读一张告示').enabled(!this.busy).onClick(() => this.getUIContext().getRouter().pushUrl({ url: 'pages/Lesson' }))
         Button('回首页').onClick(() => this.getUIContext().getRouter().back())
+        Button('听操作说明').onClick(() => this.narrate(this.entryGuide()))
       } else {
         Row({ space: 12 }) {
           Button('返回首页').onClick(() => { this.reset(); this.getUIContext().getRouter().back({ url: 'pages/Home' }); })
-          Button('换张照片').enabled(!this.busy).onClick(() => this.choose())
+          if (this.supportsOCR) {
+            Button('换张照片').enabled(!this.busy).onClick(() => this.choose())
+          }
         }
         Stack({ alignContent: Alignment.TopStart }) {
           Image(this.photo).width('100%').height('100%').objectFit(ImageFit.Contain)

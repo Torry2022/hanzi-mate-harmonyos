@@ -22,7 +22,7 @@ export class SpokenLookup {
     if (e) { try { e.shutdown(); } catch {} }
   }
   async start(ctx: common.UIAbilityContext, words: Word[], result: (s: string) => void,
-    error: (s: string) => void): Promise<void> {
+    error: (s: string) => void, prompt: (ready: () => void) => void, listening: () => void): Promise<void> {
     this.close();
     const n = this.version;
     let last: string = '';
@@ -34,15 +34,24 @@ export class SpokenLookup {
       if (n !== this.version) { e.shutdown(); return; }
       this.engine = e;
       e.setListener({
-        onStart: () => {}, onEvent: () => {},
-        onResult: (_, r) => { if (n === this.version && r.result) last = r.result; },
+        onStart: () => { if (n === this.version) listening(); }, onEvent: () => {},
+        onResult: (_, r) => { if (n === this.version && (r.isFinal || r.isLast) && r.result) last = r.result; },
         onComplete: () => { if (n === this.version) { this.close(); result(last); } },
         onError: () => { if (n === this.version) { this.close(); error('这次没听清，可以再说一次，也可以浏览字词。'); } }
       });
-      e.startListening({ sessionId: 'book' + n,
-        audioInfo: { audioType: 'pcm', sampleRate: 16000, soundChannel: 1, sampleBit: 16 },
-        extraParams: { 'recognitionMode': 0, 'vadEnd': 1000,
-          'sessionGeneralLexicon': words.map(w => w.text).filter(s => s.length >= 2 && s.length <= 20).slice(0,200) } });
+      let started = false;
+      prompt(() => {
+        if (n !== this.version || started) return;
+        started = true;
+        try {
+          e.startListening({ sessionId: 'book' + n,
+            audioInfo: { audioType: 'pcm', sampleRate: 16000, soundChannel: 1, sampleBit: 16 },
+            extraParams: { 'recognitionMode': 0, 'vadEnd': 1000,
+              'sessionGeneralLexicon': Array.from(new Set(words.map(w => w.text).filter(s => s.length >= 2 && s.length <= 20))).slice(-200) } });
+        } catch {
+          this.close(); error('当前不能语音查找，可以浏览字词。');
+        }
+      });
     } catch {
       if (n === this.version) { this.close(); error('当前不能语音查找，可以浏览字词。'); }
     }
