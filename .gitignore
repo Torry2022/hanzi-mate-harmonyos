@@ -25,3 +25,20 @@ Thumbs.db
 *.keystore
 *.pfx
 *.key
+
+# 本地研究、参赛材料、设计草图和验收笔记不属于公开工程
+/*.docx
+/*.pdf
+/*调研报告.md
+/识伴开发规划.md
+/识伴目标用户研究*.md
+/识伴项目产品设计与技术决策记录.md
+/assets/drawio/
+/assets/wireframes/
+/app/tests/首版验收.md
+/app/tests/运行说明.md
+/app/build-profile.json5
+/app/.clangd
+/app/.clang-tidy
+*.cer
+*.csr

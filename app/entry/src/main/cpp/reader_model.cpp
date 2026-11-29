@@ -61,8 +61,8 @@ napi_value Explain(napi_env env, napi_callback_info info) {
         return true;
     };
     if (cancelled()) return nullptr;
-    const auto path = Text(env,args[0]), source = Text(env,args[1]);
-    if (!path.empty() && !source.empty()) {
+    const auto path = Text(env,args[0]), system = Text(env,args[1]), user = Text(env,args[2]);
+    if (!path.empty() && !system.empty() && !user.empty()) {
         using namespace MNN::Transformer;
         std::unique_ptr<Llm> model(Llm::createLLM(path));
         if (model) {
@@ -70,10 +70,15 @@ napi_value Explain(napi_env env, napi_callback_info info) {
             if (model->load()) {
                 if (cancelled()) return nullptr;
                 std::ostringstream output;
-                const auto glossary = Text(env, args[2]);
-                const std::string instruction = "你在向一位成年人读告示。把书面用词换成口语，其他事实不要改。只给改写后的告示。";
-                model->response(ChatMessages{{"system", instruction + (glossary.empty() ? "" : "可参考的词义：" + glossary)},
-                    {"user", "请把这段话换成容易听懂的说法：「" + source + "」"}}, &output, "", 2);
+                const ChatMessages messages{{"system", system}, {"user", user}};
+                // MNN can fall back to concatenating message bodies when no chat
+                // template is available. Don't treat that as a formatted request.
+                const auto prompt = model->apply_chat_template(messages);
+                if (prompt.empty() || prompt == system + user) {
+                    napi_throw_error(env, nullptr, "Chat template unavailable");
+                    return nullptr;
+                }
+                model->response(messages, &output, "", 2);
                 DecodePhase phase;
                 // Only the inference thread touches the model. Yield between
                 // pairs of tokens, without resetting the KV cache or time budget.
@@ -88,7 +93,10 @@ napi_value Explain(napi_env env, napi_callback_info info) {
                 const auto* context = model->getContext();
                 if (context && context->status == LlmStatus::NORMAL_FINISHED && !s.empty() &&
                     napi_create_string_utf8(env,s.data(),s.size(),&out)==napi_ok) return out;
-                napi_throw_error(env, nullptr, "Generation incomplete");
+                const char* reason = context && context->status == LlmStatus::TIMEOUT ? "Generation timed out" :
+                    context && context->status == LlmStatus::MAX_TOKENS_FINISHED ? "Generation reached token limit" :
+                    "Generation incomplete";
+                napi_throw_error(env, nullptr, reason);
                 return nullptr;
             }
         }

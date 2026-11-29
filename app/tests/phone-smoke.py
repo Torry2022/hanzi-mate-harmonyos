@@ -1,4 +1,4 @@
-"""Walk the real ArkUI screens. Only targets an explicitly named local phone emulator."""
+"""Emulator smoke tests; on an explicitly matched Mate, only check the bundled OCR fixture."""
 import argparse
 import json
 import re
@@ -11,6 +11,7 @@ parser.add_argument("target", help="HDC loopback target, e.g. 127.0.0.1:15567")
 parser.add_argument("--explain", action="store_true", help="wait for real on-device generation on the owned sample")
 parser.add_argument("--cancel-explanation", action="store_true", help="interrupt real generation with original playback then explain a different notice")
 parser.add_argument("--ocr", action="store_true", help="hit two rows in the real two-column sample image")
+parser.add_argument("--mate-ocr-only", metavar="EXPECTED_MODEL", help="physical Mate: only read the bundled public notice, never the gallery or wordbook")
 parser.add_argument("--no-ocr", action="store_true", help="on an unsupported emulator check the explanation, public photo and exit; never counts as successful OCR")
 parser.add_argument("--source-word", action="store_true", help="save a word outside the built-in lessons")
 parser.add_argument("--selected-meaning", action="store_true", help="hear a selected source term without requesting a full model explanation")
@@ -27,7 +28,9 @@ parser.add_argument("--notice-practice", action="store_true", help="recognize a 
 args = parser.parse_args()
 if args.ocr and args.no_ocr:
     parser.error("Select either the real OCR path or the unsupported-device path.")
-if not re.fullmatch(r"127\.0\.0\.1:\d+", args.target):
+if args.mate_ocr_only and any(v for k, v in vars(args).items() if k not in ("target","mate_ocr_only")):
+    parser.error("Do not combine the physical phone check with emulator scenarios.")
+if not args.mate_ocr_only and not re.fullmatch(r"127\.0\.0\.1:\d+", args.target):
     parser.error("This smoke test only runs on a loopback emulator.")
 
 
@@ -67,7 +70,13 @@ def tap(label):
     shell("uitest", "uiInput", "click", *center(label))
 
 
-assert "emulator" in shell("param", "get", "const.product.model").lower()
+if args.mate_ocr_only:
+    if (shell("param","get","const.product.devicetype").strip() != "phone"
+        or shell("param","get","const.product.model").strip() != args.mate_ocr_only
+        or not re.search(r"\bMate\b", shell("param","get","const.product.name"), re.I)):
+        parser.error("Selected target does not match the authorised Mate phone.")
+else:
+    assert "emulator" in shell("param", "get", "const.product.model").lower()
 shell("aa", "start", "-b", BUNDLE, "-a", "EntryAbility")
 if args.deny_microphone:
     perm = shell("atm", "dump", "-t", "-b", BUNDLE)
@@ -214,7 +223,7 @@ if args.no_ocr:
     print("PASS: unsupported capability explained; sample photo yields no selectable text and returns home", flush=True)
     tap("读生活文字")
     tap("试读一张告示")
-if args.ocr:
+if args.ocr or args.mate_ocr_only:
     tap("在告示照片上选字")
     def photo_tap(px,py):
         a,b,c,d = map(int,re.findall(r"-?\d+",find("noticePhoto")["bounds"]))
@@ -235,6 +244,10 @@ if args.ocr:
     assert original.index("钥匙") < original.index("认领"), original
     print("Sample OCR:", original, flush=True)
     tap("返回首页")
+    if args.mate_ocr_only:
+        find("读生活文字")
+        print("PASS: real OCR single line and same-column range, no gallery or wordbook access", flush=True)
+        raise SystemExit(0)
     tap("读生活文字")
     tap("试读一张告示")
 def generation():

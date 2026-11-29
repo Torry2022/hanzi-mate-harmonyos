@@ -8,8 +8,8 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 
 interface Asset { name: string; chunks: number; size: number; hash: string }
 @Concurrent
-function infer(path: string, source: string, glossary: string, ticket: number): string {
-  return nativeModel.explain(path, source, glossary, ticket);
+function infer(path: string, system: string, user: string, ticket: number): string {
+  return nativeModel.explain(path, system, user, ticket);
 }
 
 let running: Promise<string> | undefined = undefined;
@@ -44,10 +44,15 @@ async function unpack(ctx: common.Context, ticket: number): Promise<string> {
 
 async function generateNotice(path: string, text: string, ticket: number = nativeModel.ticket(false)): Promise<string> {
   const glossary = meaningsInNotice(text).map(w => w.text + '：' + w.meaning).join('');
-  try { return finalText(await taskpool.execute(infer, path, text, glossary, ticket) as string); }
+  const system = '你在向一位成年人读告示。把书面用词换成口语，其他事实不要改。只给改写后的告示。' +
+    (glossary ? '可参考的词义：' + glossary : '');
+  try { return finalText(await taskpool.execute(infer, path, system, '请把这段话换成容易听懂的说法：「' + text + '」', ticket) as string); }
   catch (e) {
     checkTicket(ticket);
-    const reason = (e as Error).message.includes('Generation incomplete') ? 'incomplete' : 'not available';
+    const message = (e as Error).message;
+    const reason = message.includes('Generation timed out') ? 'timed out' :
+      message.includes('Generation reached token limit') ? 'reached token limit' :
+      message.includes('Generation incomplete') ? 'incomplete' : 'not available';
     hilog.warn(0x0000, 'HanziReader', 'Local generation: %{public}s', reason);
     throw new Error('local generation ' + reason);
   }
