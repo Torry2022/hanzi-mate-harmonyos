@@ -14,11 +14,9 @@ export interface NoticeQuestion {
 // is not a vocabulary lesson, even if its spelling occurs inside the notice.
 export function noticeQuestion(source: string, rows: Word[], origin: string, priorCue: boolean): NoticeQuestion | undefined {
   const tokens = sourceWords(source, nativeReader.wordSpans(source));
-  const eligible = lessons.map(l => l.text).filter(s => {
-    const matches = rows.filter(w => w.text === s);
-    return matches.length === 1 && !matches[0].note;
-  });
+  const learned = rows.filter(w => w.learnedFromText === true);
+  const eligible = lessons.map(l => l.text).filter(s => learned.filter(w => w.text === s).length === 1);
   const token = firstWholeTerm(tokens, eligible);
   if (!token) return undefined;
-  return { wordId: rows.find(w => w.text === token.text)!.added, source: source, offset: token.start, origin: origin, priorCue: priorCue };
+  return { wordId: learned.find(w => w.text === token.text)!.added, source: source, offset: token.start, origin: origin, priorCue: priorCue };
 }

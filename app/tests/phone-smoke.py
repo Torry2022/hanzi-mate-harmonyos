@@ -282,8 +282,8 @@ if args.cancel_explanation:
     tap("听原文")
     tap("换份示例")
     after = generation()
-    assert after.startswith(("这段话的意思是：","这次没能解释整段")), after
-    print("PASS: interrupted the first notice, second notice processed without a busy message or stale result", flush=True)
+    assert after.startswith("这段话的意思是："), "replacement request did not return a final answer"
+    print("PASS: after interrupting the first request, the new request returned an answer", flush=True)
     tap("换份示例")
     tap("换份示例")
 if args.explain:
@@ -300,10 +300,7 @@ if args.source_word:
 else:
     tap("学词：" + word)
 tap("加入字词本")
-try:
-    find("已保存：" + word)
-except AssertionError:
-    find("这个词已经在字词本里了。")
+find(re.compile(r"(?:已保存：|已加入复习：)" + re.escape(word) + r"|这个词已经在字词本里了。"))
 shell("aa", "force-stop", BUNDLE)
 shell("aa", "start", "-b", BUNDLE, "-a", "EntryAbility")
 tap("我的字词本")
@@ -416,7 +413,7 @@ if args.remove_test_word:
 if args.review_intervals:
     tap("复习字词")
     known = {"认领": {"领取","认领","招领"}, "绕行": {"通行","绕行","行人"},
-             **{w: {w,"出口","服务台"} for w in ("温宁","温凝","钥匙")}}
+             "钥匙": {"钥匙","出口","服务台"}}
     def choices():
         return [find(re.compile(str(i) + r"\s+.+"))["text"] for i in range(1,4)]
     touched = []

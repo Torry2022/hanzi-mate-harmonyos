@@ -1,15 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWord, orderForReview, lessons, exerciseFor, scenePieces, sceneTargets, meaningsInNotice, selectedMeaning } from '../entry/src/main/ets/learning/Words.ts';
-import { finalText } from '../entry/src/main/ets/learning/ExplainCheck.ts';
+import { makeWord, saveLearnedWord, orderForReview, lessons, exerciseFor, scenePieces, sceneTargets, meaningsInNotice, selectedMeaning } from '../entry/src/main/ets/learning/Words.ts';
+import { finalText } from '../entry/src/main/ets/learning/FinalText.ts';
 
-test('personal name can be rehearsed without inventing meaning or a scene', () => {
-  const name = makeWord(' 王桂兰 ', '', 2), notice = makeWord('认领','',1);
-  notice.last = 5;
-  assert.deepEqual(orderForReview([notice,name]),[name,notice]);
-  const q = exerciseFor(name);
-  assert.equal(q.meaning,''); assert.equal(q.scene,'');
-  assert.equal(new Set(q.options).size,3); assert.ok(q.options.includes(name.text));
+test('manual and unmarked entries remain in the book but never enter either review queue', () => {
+  const rows = [makeWord(' 王桂兰 ', '邻居', 1), makeWord('认领','',2), makeWord('钥匙','',3)];
+  delete rows[2].learnedFromText;
+  rows[2].tries = 1;
+  for (const early of [false,true]) assert.deepEqual(orderForReview(rows, Date.now(), early),[]);
+  assert.equal(saveLearnedWord(rows,'认领',4),'enrolled');
+  assert.equal(saveLearnedWord(rows,'认领',5),'already');
+  assert.equal(saveLearnedWord(rows,'施工',6),'added');
+  const restored = JSON.parse(JSON.stringify(rows));
+  assert.deepEqual(restored.map(w=>w.text),['王桂兰','认领','钥匙','施工']);
+  assert.deepEqual(orderForReview(restored).map(w=>w.text),['认领','施工']);
+  assert.ok(exerciseFor(restored[3]).options.includes('施工'));
+});
+test('a manual entry with a note stays separate when the same spelling is learned from text', () => {
+  const manual = makeWord('绕行','常见路牌',1), rows = [manual];
+  assert.equal(saveLearnedWord(rows,'绕行',2),'added');
+  assert.deepEqual(orderForReview(rows),[rows[1]]);
+  assert.equal(manual.learnedFromText,false);
+  assert.equal(manual.note,'常见路牌');
 });
 test('scenario answers occur in the new text and preserve exact reading order', () => {
   for (const item of lessons) {
@@ -17,13 +29,12 @@ test('scenario answers occur in the new text and preserve exact reading order', 
     assert.ok(sceneTargets(item.text).includes(item.text));
   }
 });
-test('extracts final text from model output', () => {
-  assert.equal(finalText('<think>test</think>\n改写：回答示例'),'回答示例');
+test('deliver the final answer without judging or rewriting its wording', () => {
+  assert.equal(finalText('<think>test</think>\n改写：回答示例'),'改写：回答示例');
   assert.equal(finalText('<think>unfinished'),'');
-  assert.equal(finalText('“**去写着“服务台”的窗口。**”'),'去写着“服务台”的窗口。');
+  assert.equal(finalText('社区活动室这周五又开放了。'),'社区活动室这周五又开放了。');
+  assert.equal(finalText('“**去写着“服务台”的窗口。**”'),'“**去写着“服务台”的窗口。**”');
 });
-
-
 test('notice meanings match the selected phrase without making it a quiz or guessing a reopening date', () => {
   assert.deepEqual(meaningsInNotice('社区服务台暂停办理业务。').map(w => w.meaning),['暂时不能办了。']);
   assert.deepEqual(meaningsInNotice('窗帘恢复原状。'),[]);

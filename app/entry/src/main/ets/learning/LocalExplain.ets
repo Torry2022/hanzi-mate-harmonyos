@@ -3,7 +3,7 @@ import { taskpool, util } from '@kit.ArkTS';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import nativeModel from 'libreader_model.so';
 import { meaningsInNotice } from './Words';
-import { finalText, usableExplanation } from './ExplainCheck';
+import { finalText } from './FinalText';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 interface Asset { name: string; chunks: number; size: number; hash: string }
@@ -44,9 +44,9 @@ async function unpack(ctx: common.Context, ticket: number): Promise<string> {
 
 async function generateNotice(path: string, text: string, ticket: number = nativeModel.ticket(false)): Promise<string> {
   const glossary = meaningsInNotice(text).map(w => w.text + '：' + w.meaning).join('');
-  const system = '你在向一位成年人读告示。把书面用词换成口语，其他事实不要改。只给改写后的告示。' +
+  const system = '你在为一位不识字或识字不多、能听懂日常普通话的中老年人解释他选中的文字。用平时跟人说话的口吻，让他只听、不看屏幕也能明白。选的是一个词，就讲这个词是什么意思；选的是一句或一段话，就讲清整句话的意思，不必逐词解释。原文说了条件或例外，要讲清楚；原文没说的，不猜、不补。直接给出简短、适合朗读的解释。' +
     (glossary ? '可参考的词义：' + glossary : '');
-  try { return finalText(await taskpool.execute(infer, path, system, '请把这段话换成容易听懂的说法：「' + text + '」', ticket) as string); }
+  try { return finalText(await taskpool.execute(infer, path, system, '我想听懂这段文字：『' + text + '』', ticket) as string); }
   catch (e) {
     checkTicket(ticket);
     const message = (e as Error).message;
@@ -63,10 +63,7 @@ async function run(ctx: common.Context, text: string, ticket: number): Promise<s
   checkTicket(ticket);
   const result = await generateNotice(path, text, ticket);
   checkTicket(ticket);
-  if (!usableExplanation(text, result)) {
-    hilog.info(0x0000, 'HanziReader', 'Local explanation rejected, answer length=%{public}d', result.length);
-    throw new Error('unsupported or echoed explanation');
-  }
+  if (!result) throw new Error('no final answer');
   return result;
 }
 export async function explainLocal(ctx: common.Context, text: string): Promise<string> {

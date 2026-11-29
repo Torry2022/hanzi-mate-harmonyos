@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makeWord, orderForReview, recordPractice, reviewPlan, lessons } from '../entry/src/main/ets/learning/Words.ts';
 
 const at = (day, hour = 0) => new Date(2026, 10, day, hour, 0).getTime();
-const make = (text = '绕行') => makeWord(text, '', at(1, 15));
+const make = (text = '绕行') => ({...makeWord(text, '', at(1, 15)), learnedFromText: true});
 function practice(w, day, action, right = false, retry = false) {
   recordPractice(w, reviewPlan(w).mode, action, right, retry, at(day, 23));
 }

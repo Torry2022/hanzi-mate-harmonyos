@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { lessons, LessonItem, makeWord, meaningsInNotice, selectedMeaning } from '../learning/Words';
+import { lessons, LessonItem, saveLearnedWord, meaningsInNotice, selectedMeaning } from '../learning/Words';
 import { readBook, writeBook } from '../learning/WordStore';
 import { Voice } from '../reading/Voice';
 import { cancelExplanation, explainLocal } from '../learning/LocalExplain';
@@ -119,13 +119,13 @@ struct Lesson {
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
       const rows = readBook(ctx);
-      if (rows.some(w => w.text === this.studying && !w.note)) {
+      const result = saveLearnedWord(rows, this.studying, Date.now());
+      if (result === 'already') {
         this.say('这个词已经在字词本里了。'); return;
       }
-      rows.push(makeWord(this.studying, '', Date.now()));
       await writeBook(ctx, rows);
       this.matchQuestion();
-      this.say('已保存：' + this.studying);
+      this.say((result === 'enrolled' ? '已加入复习：' : '已保存：') + this.studying);
     } catch { this.say('没有保存成功，请重试。'); }
     finally { this.saving = false; }
   }

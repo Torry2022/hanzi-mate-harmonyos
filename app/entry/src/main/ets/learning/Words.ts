@@ -1,4 +1,5 @@
 export interface Word {
+  learnedFromText?: boolean;
   text: string;
   note: string;
   added: number;
@@ -45,7 +46,17 @@ export function selectedMeaning(text: string): string {
   return lessons.find(w => w.text === text)?.meaning ?? noticeTerms.find(w => w.text === text)?.meaning ?? '';
 }
 export function makeWord(text: string, note: string, now: number): Word {
-  return { text: text.trim(), note: note.trim(), added: now, tries: 0, last: 0 };
+  return { text: text.trim(), note: note.trim(), added: now, tries: 0, last: 0, learnedFromText: false };
+}
+// Older entries did not store how they were added. Only an explicit learning
+// action makes a word eligible; spelling, notes and past answers are not proof.
+export function saveLearnedWord(rows: Word[], text: string, now: number): string {
+  if (rows.some(w => w.text === text && w.learnedFromText)) return 'already';
+  const existing = rows.find(w => w.text === text && !w.note);
+  const word = existing ?? makeWord(text, '', Math.max(now, ...rows.map(w => w.added + 1)));
+  word.learnedFromText = true;
+  if (!existing) rows.push(word);
+  return existing ? 'enrolled' : 'added';
 }
 export function needsNewEntry(w: Word, text: string): boolean {
   return w.text !== text.trim() && (!!w.last || w.tries > 0 || !!w.history?.length);
@@ -58,7 +69,10 @@ export function correctEntry(rows: Word[], id: number, text: string, note: strin
   text = text.trim(); note = note.trim();
   if (!old || !text || rows.some(w => w.added !== id && w.text === text && w.note === note)) return undefined;
   if (needsNewEntry(old, text) !== saveSeparate) return undefined;
-  if (!saveSeparate) { old.text = text; old.note = note; return old; }
+  if (!saveSeparate) {
+    if (old.text !== text) old.learnedFromText = false;
+    old.text = text; old.note = note; return old;
+  }
   const next = makeWord(text, note, Math.max(now, ...rows.map(w => w.added + 1)));
   rows.push(next);
   return next;
@@ -92,7 +106,7 @@ export function reviewPlan(w: Word): ReviewPlan {
 interface ReviewEntry { word: Word; plan: ReviewPlan }
 export function orderForReview(words: Word[], now: number = Date.now(), includeEarly: boolean = false): Word[] {
   const today = morning(now);
-  const entries: ReviewEntry[] = words.map((word: Word): ReviewEntry => ({word: word, plan: reviewPlan(word)}));
+  const entries: ReviewEntry[] = words.filter(w => w.learnedFromText === true).map((word: Word): ReviewEntry => ({word: word, plan: reviewPlan(word)}));
   return entries.filter(e => includeEarly || e.plan.due <= today)
     .sort((a, b) => Number(a.plan.due > today) - Number(b.plan.due > today) ||
       a.plan.due - b.plan.due || a.word.last - b.word.last || a.word.added - b.word.added)
@@ -115,7 +129,7 @@ export function recordPractice(row: Word, mode: number, action: string, correct:
 export function exerciseFor(w: Word): LessonItem {
   const known = lessons.find(l => l.text === w.text);
   if (known) return known;
-  // The verified written form alone is enough to rehear a custom name; do not invent its meaning.
+  // A word selected from the text need not have an authored meaning or scene.
   const choices = [w.text].concat(['出口','服务台','通道'].filter(s => s !== w.text).slice(0,2));
   return { text: w.text, meaning: w.note, example: '', options: choices, scene: '' };
 }

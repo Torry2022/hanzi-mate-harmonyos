@@ -35,9 +35,9 @@ struct Review {
   private load(): void {
     try {
       const rows = readBook(this.ctx());
-      this.hasBook = rows.length > 0;
+      this.hasBook = rows.some(w => w.learnedFromText === true);
       const q = this.notice;
-      const list = q ? rows.filter(w => w.added === q.wordId && q.source.slice(q.offset, q.offset + w.text.length) === w.text) :
+      const list = q ? rows.filter(w => w.learnedFromText && w.added === q.wordId && q.source.slice(q.offset, q.offset + w.text.length) === w.text) :
         orderForReview(rows, Date.now(), this.voluntary).filter(w => !this.seen.includes(w.added));
       this.item = undefined;
       if (list.length) {
@@ -67,7 +67,7 @@ struct Review {
     try {
       const rows = readBook(this.ctx());
       const row = rows.find(w => w.added === this.wordId);
-      if (!row) { this.feedback = '本里已经没有这个词了。'; return; }
+      if (!row?.learnedFromText) { this.feedback = '这个词现在不能练。'; return; }
       const correct = this.options[this.selected] === this.item.text;
       const q = this.notice;
       recordPractice(row, this.mode, action, correct, this.retry, Date.now(), q ?
