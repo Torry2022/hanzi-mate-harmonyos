@@ -3,6 +3,7 @@ import { exerciseFor, LessonItem, orderForReview, recordPractice, reviewPlan, sc
 import { readBook, writeBook } from '../learning/WordStore';
 import { Voice } from '../reading/Voice';
 import { NoticeQuestion } from '../learning/NoticePractice';
+import { ActionTone, AppActionButton, AppHeader, AppStatusCard, StatusTone } from '../ui/AppComponents';
 
 @Entry
 @Component
@@ -97,34 +98,74 @@ struct Review {
     finally { this.saving = false; }
   }
   build() {
-    Scroll() {
+    Column() {
+      AppHeader({ title: this.notice ? (this.notice.origin === 'sample' ? '在示例里认词' : '在原文里认词') : '练一练',
+        showHome: true, onBack: () => this.getUIContext().getRouter().back(),
+        onHome: () => this.getUIContext().getRouter().back({ url: 'pages/Home' }) })
+        .padding({ left: 20, right: 20, top: 20, bottom: 12 })
+      Scroll() {
       Column({ space: 16 }) {
-        Text(this.notice ? (this.notice.origin === 'sample' ? '在示例里认词' : '在选中的原文里认词') : '复习字词').fontSize(26)
         if (this.item) {
-          Text(['听音选字','看字选音','场景辨认'][this.mode]).fontSize(20)
-          if (this.unready) { Text('另有词还没有合适的题目，复习日期已经保留。').fontSize(17) }
+          Row({ space: 10 }) {
+            SymbolGlyph(this.mode === 0 ? $r('sys.symbol.speaker_wave_2') :
+              this.mode === 1 ? $r('sys.symbol.book') : $r('sys.symbol.doc_text'))
+              .fontSize(25).fontColor([$r('app.color.primary')])
+            Text(['听音选字','看字选音','场景辨认'][this.mode]).fontSize(21).fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.ink'))
+          }.width('100%').padding(14).borderRadius(14).backgroundColor($r('app.color.primary_soft'))
+            .border({ width: 1, color: $r('app.color.hairline') })
+          if (this.unready) {
+            AppStatusCard({ icon: $r('sys.symbol.clock'), message: '另有词还没有合适的题目，复习日期已经保留。', tone: StatusTone.Info })
+          }
           if (this.notice) {
-            Text() {
-              Span(this.notice.source.slice(0, this.notice.offset))
-              Span(this.item.text).fontWeight(FontWeight.Bold).decoration({ type: TextDecorationType.Underline })
-              Span(this.notice.source.slice(this.notice.offset + this.item.text.length))
-            }.fontSize(26)
-            Button('返回原文').enabled(!this.saving).onClick(() => this.getUIContext().getRouter().back())
-          } else if (this.mode === 1) { Text(this.item.text).fontSize(40) }
-          Button('听题').onClick(() => this.voice.say(this.question(), () => {}))
+            Column({ space: 8 }) {
+              Text('原文').fontSize(17).fontColor($r('app.color.muted'))
+              Text() {
+                Span(this.notice.source.slice(0, this.notice.offset))
+                Span(this.item.text).fontWeight(FontWeight.Bold).decoration({ type: TextDecorationType.Underline })
+                Span(this.notice.source.slice(this.notice.offset + this.item.text.length))
+              }.fontSize(24).lineHeight(36).fontColor($r('app.color.ink'))
+            }.width('100%').padding(16).borderRadius(16).backgroundColor($r('app.color.surface_card'))
+              .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+          } else if (this.mode === 1) {
+            Column({ space: 6 }) {
+              Text('看这个词').fontSize(17).fontColor($r('app.color.muted'))
+              Text(this.item.text).fontSize(42).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+            }.width('100%').padding(18).borderRadius(18).backgroundColor($r('app.color.accent_soft'))
+              .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+          }
+          AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '听题', onAction: () => this.voice.say(this.question(), () => {}) })
           if (this.mode === 2) {
             Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
               ForEach(scenePieces(this.item), (piece: string) => {
                 if (this.options.includes(piece)) {
-                  Button(String(this.options.indexOf(piece) + 1) + ' ' + piece + (this.options[this.selected] === piece ? ' ✓' : ''))
+                  Button({ type: ButtonType.Normal }) {
+                    Text(String(this.options.indexOf(piece) + 1) + ' ' + piece)
+                      .fontSize(21).fontWeight(FontWeight.Medium)
+                      .fontColor(this.options[this.selected] === piece ? $r('app.color.on_primary') : $r('app.color.ink'))
+                  }.height(54).margin(4).padding({ left: 14, right: 14 }).borderRadius(14)
+                    .backgroundColor(this.options[this.selected] === piece ? $r('app.color.primary') : $r('app.color.surface_card'))
+                    .border({ width: 1, color: this.options[this.selected] === piece ? $r('app.color.primary') : $r('app.color.hairline') })
                     .enabled(!this.settled && !this.saving).onClick(() => this.selected = this.options.indexOf(piece))
-                } else { Text(piece).fontSize(20) }
+                } else { Text(piece).fontSize(21).fontColor($r('app.color.ink')).margin({ left: 2, right: 2 }) }
               }, (piece: string, i: number) => String(i) + piece)
-            }
+            }.width('100%').padding(12).borderRadius(16).backgroundColor($r('app.color.surface_card'))
+              .border({ width: 1, color: $r('app.color.hairline') })
           } else {
           ForEach(this.options, (s: string, i: number) => {
-            Button(String(i + 1) + '　' + (this.mode === 1 ? '试听' : s) + (this.selected === i ? '　✓' : ''))
-              .enabled(!this.settled && !this.saving).width('90%').onClick(() => {
+            Button({ type: ButtonType.Normal }) {
+              Row({ space: 14 }) {
+                Text(String(i + 1) + ' ' + (this.mode === 1 ? '试听' : s)).fontSize(23).fontWeight(FontWeight.Medium)
+                  .fontColor(this.selected === i ? $r('app.color.on_primary') : $r('app.color.ink'))
+                Blank()
+                if (this.selected === i) {
+                  SymbolGlyph($r('sys.symbol.checkmark_circle')).fontSize(25).fontColor([$r('app.color.on_primary')])
+                }
+              }.width('100%')
+            }.enabled(!this.settled && !this.saving).width('100%').height(68).padding({ left: 18, right: 18 })
+              .borderRadius(16).backgroundColor(this.selected === i ? $r('app.color.primary') : $r('app.color.surface_card'))
+              .border({ width: 1, color: this.selected === i ? $r('app.color.primary') : $r('app.color.hairline') })
+              .accessibilityText(String(i + 1) + ' ' + (this.mode === 1 ? '试听' : s)).onClick(() => {
                 this.selected = i;
                 if (this.mode === 1) {
                   if (s === this.item?.text) this.targetPreviewRequested = true;
@@ -133,31 +174,52 @@ struct Review {
               })
           }, (s: string) => s)
           }
-          if (!this.settled) { Button('确认选择').enabled(this.selected >= 0 && !this.saving).onClick(() => this.confirm()) }
+          if (!this.settled) {
+            AppActionButton({ icon: $r('sys.symbol.checkmark_circle'), label: '确认选择', tone: ActionTone.Primary,
+              available: this.selected >= 0 && !this.saving, onAction: () => this.confirm() })
+          }
           if (this.wrong && this.settled) {
-            Button('再试一次').onClick(() => {
+            AppActionButton({ icon: $r('sys.symbol.arrow_clockwise'), label: '再试一次', onAction: () => {
               this.voice.stop(); this.retry = true; this.selected = -1; this.settled = false; this.wrong = false; this.feedback = '';
-            })
+            } })
           }
           if (!this.settled || this.wrong) {
-            Button('听答案').enabled(!this.saving).onClick(() => { this.settled = false; this.confirm('reveal'); })
+            AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '听答案', available: !this.saving,
+              onAction: () => { this.settled = false; this.confirm('reveal'); } })
           }
-          if (!this.notice && !this.settled) { Button('跳过').enabled(!this.saving).onClick(() => this.confirm('skip')) }
-          if (!this.notice && this.settled) { Button('继续复习').onClick(() => this.load()) }
+          if (!this.notice && !this.settled) {
+            AppActionButton({ icon: $r('sys.symbol.arrow_right'), label: '跳过', available: !this.saving,
+              onAction: () => this.confirm('skip') })
+          }
+          if (!this.notice && this.settled) {
+            AppActionButton({ icon: $r('sys.symbol.arrow_right'), label: '继续复习', tone: ActionTone.Primary,
+              onAction: () => this.load() })
+          }
         } else {
-          Text(this.question())
-          if (this.notice) { Button('返回原文').onClick(() => this.getUIContext().getRouter().back()) }
+          AppStatusCard({ icon: $r('sys.symbol.book'), message: this.question(),
+            tone: this.feedback.includes('打不开') ? StatusTone.Error : StatusTone.Info })
+          if (this.notice) {
+            AppActionButton({ icon: $r('sys.symbol.chevron_left'), label: '返回原文',
+              onAction: () => this.getUIContext().getRouter().back() })
+          }
           if (!this.notice && this.hasPrepared && !this.voluntary) {
-            Button('现在再练').onClick(() => { this.voluntary = true; this.seen = []; this.load(); })
+            AppActionButton({ icon: $r('sys.symbol.arrow_clockwise'), label: '现在再练', tone: ActionTone.Primary,
+              onAction: () => { this.voluntary = true; this.seen = []; this.load(); } })
           }
           if (!this.notice && (!this.hasPrepared || this.unready)) {
-            Button('去字词本听读').onClick(() => this.getUIContext().getRouter().pushUrl({ url: 'pages/Book' }))
+            AppActionButton({ icon: $r('sys.symbol.book'), label: '去字词本听读',
+              onAction: () => this.getUIContext().getRouter().pushUrl({ url: 'pages/Book' }) })
           }
         }
-        Text(this.feedback).fontSize(19)
-        Button('停止朗读').onClick(() => this.voice.stop())
-        Button('回首页').enabled(!this.saving).onClick(() => this.getUIContext().getRouter().back({ url: 'pages/Home' }))
-      }.width('100%').constraintSize({ maxWidth: 440 }).padding(16)
-    }.width('100%').height('100%')
+        if (this.feedback) {
+          AppStatusCard({ icon: this.wrong ? $r('sys.symbol.exclamationmark_circle') : $r('sys.symbol.checkmark_circle'),
+            message: this.feedback, tone: this.wrong || this.feedback.includes('打不开') || this.feedback.includes('没有记下') ?
+              StatusTone.Error : StatusTone.Success })
+        }
+        AppActionButton({ icon: $r('sys.symbol.xmark'), label: '停止朗读', onAction: () => this.voice.stop() })
+      }.width('100%').constraintSize({ minHeight: '100%', maxWidth: 440 })
+        .padding({ left: 20, right: 20, top: 4, bottom: 28 })
+      }.width('100%').layoutWeight(1)
+    }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
   }
 }

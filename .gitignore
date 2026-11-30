@@ -17,6 +17,7 @@ Thumbs.db
 /面向HarmonyOS端侧大模型的研究方向调研与硕士论文选题建议.md
 
 # App 构建缓存等另见 app/.gitignore；拷到别处的安装包和签名材料也不提交
+/.hvigor/
 *.hap
 *.app
 *.p12

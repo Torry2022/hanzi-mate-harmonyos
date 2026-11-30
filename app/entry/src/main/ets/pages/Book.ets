@@ -4,6 +4,7 @@ import { Word, correctEntry, lessons, makeWord, needsNewEntry } from '../learnin
 import { readBook, writeBook } from '../learning/WordStore';
 import { Voice } from '../reading/Voice';
 import { matches, SpokenLookup } from '../learning/SpokenLookup';
+import { ActionTone, AppActionButton, AppHeader, AppStatusCard, StatusTone } from '../ui/AppComponents';
 
 @Entry
 @Component
@@ -143,86 +144,134 @@ struct Book {
       this.say(remove ? '已删除。' : separate ? '已另存为新条，原来那条还在。' : '已保存：' + w.text);
     } catch { this.say('没有保存更改，请重试。'); } finally { this.busy = false; }
   }
+  private back(): void {
+    if (!this.onBackPress()) this.getUIContext().getRouter().back();
+  }
+  private home(): void {
+    this.stopLookup();
+    this.getUIContext().getRouter().back({ url: 'pages/Home' });
+  }
   build() {
-    Scroll() {
-      Column({ space: 12 }) {
-        Text('我的字词本').fontSize(28)
+    Column() {
+      AppHeader({ title: this.focused ? '字词详情' : this.checking ? '核对写法' :
+        this.editing ? (this.original ? '修改字词' : '添加字词或姓名') : '字词本', showHome: true,
+        onBack: () => this.back(), onHome: () => this.home() })
+        .padding({ left: 20, right: 20, top: 20, bottom: 12 })
+      Scroll() {
+      Column({ space: 16 }) {
         if (this.focused) {
-          Text(this.focused.text).fontSize(36)
-          if (this.focused.note) { Text(this.focused.note).fontSize(24) }
-          Button('再听一次').onClick(() => { if (this.focused) this.say(this.describe(this.focused)); })
+          Column({ space: 8 }) {
+            Text(this.focused.text).fontSize(36).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+            if (this.focused.note) { Text(this.focused.note).fontSize(21).fontColor($r('app.color.body')) }
+          }.width('100%').padding(18).borderRadius(18).backgroundColor($r('app.color.accent_soft'))
+            .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+          AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '再听一次', tone: ActionTone.Primary,
+            onAction: () => { if (this.focused) this.say(this.describe(this.focused)); } })
           if (!this.deleting && lessons.some(l => l.text === this.focused?.text)) {
-            Button('听词义和例句').onClick(() => {
+            AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '听词义和例句', onAction: () => {
               const l = lessons.find(w => w.text === this.focused?.text);
               if (l) this.say(l.text + '。' + l.meaning + '比如：' + l.example)
-            })
+            } })
           }
-          Button('返回字词本').enabled(!this.busy).onClick(() => this.leaveDetail())
           if (this.deleting) {
-            Button('确认删除').enabled(!this.busy).onClick(() => this.change(true))
-            Button('保留').enabled(!this.busy).onClick(() => { this.deleting = false; this.say('保留这条。'); })
+            AppStatusCard({ icon: $r('sys.symbol.exclamationmark_circle'), message: this.message, tone: StatusTone.Error })
+            AppActionButton({ icon: $r('sys.symbol.trash'), label: '确认删除', tone: ActionTone.Danger,
+              available: !this.busy, onAction: () => this.change(true) })
+            AppActionButton({ icon: $r('sys.symbol.chevron_left'), label: '保留', available: !this.busy,
+              onAction: () => { this.deleting = false; this.say('保留这条。'); } })
           } else {
-            Button('修改写法或备注').onClick(() => this.correct())
-            Button('删除这条').onClick(() => {
+            AppActionButton({ icon: $r('sys.symbol.square_and_pencil'), label: '修改写法或备注', onAction: () => this.correct() })
+            AppActionButton({ icon: $r('sys.symbol.trash'), label: '删除这条', tone: ActionTone.Danger, onAction: () => {
               if (this.focused) { this.deleting = true; this.say('要删除' + this.describe(this.focused) + '吗？这条的练习记录也会删除。'); }
-            })
+            } })
           }
         } else if (this.checking) {
-          Text('核对写法').fontSize(24)
-          Text(this.draft.trim()).fontSize(36)
-          if (this.note.trim()) { Text(this.note.trim()).fontSize(22) }
-          Text('请看清每个字再保存。同音的姓名，听起来可能完全一样。')
+          Column({ space: 8 }) {
+            Text(this.draft.trim()).fontSize(36).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+            if (this.note.trim()) { Text(this.note.trim()).fontSize(21).fontColor($r('app.color.body')) }
+          }.width('100%').padding(18).borderRadius(18).backgroundColor($r('app.color.surface_card'))
+            .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+          AppStatusCard({ icon: $r('sys.symbol.exclamationmark_circle'),
+            message: '请看清每个字再保存。同音的姓名，听起来可能完全一样。', tone: StatusTone.Warm })
           if (this.original && needsNewEntry(this.original, this.draft)) {
-            Text('原来的写法已经练过。新写法另存一条，原来的字词和练习记录保留。')
-            Button('另存为新条').enabled(!this.busy).onClick(() => this.change(false))
-          } else { Button('确认保存').enabled(!this.busy).onClick(() => this.change(false)) }
-          Button('返回修改').enabled(!this.busy).onClick(() => { this.checking = false; this.message = ''; })
+            AppStatusCard({ icon: $r('sys.symbol.book'),
+              message: '原来的写法已经练过。新写法会另存一条，原来的字词和练习记录保留。', tone: StatusTone.Info })
+            AppActionButton({ icon: $r('sys.symbol.book'), label: '另存为新条', tone: ActionTone.Primary,
+              available: !this.busy, onAction: () => this.change(false) })
+          } else {
+            AppActionButton({ icon: $r('sys.symbol.checkmark_circle'), label: '确认保存', tone: ActionTone.Primary,
+              available: !this.busy, onAction: () => this.change(false) })
+          }
+          AppActionButton({ icon: $r('sys.symbol.chevron_left'), label: '返回修改', available: !this.busy,
+            onAction: () => { this.checking = false; this.message = ''; } })
         } else if (this.editing) {
-          TextInput({ placeholder: '字、词或姓名', text: this.draft }).id('bookWord').maxLength(32).onChange(v => this.draft = v)
-          TextInput({ placeholder: '备注（可不填）', text: this.note }).id('bookNote').maxLength(48).onChange(v => this.note = v)
-          Button('核对写法').enabled(!!this.draft.trim()).onClick(() => { this.checking = true; this.message = ''; })
-          Button('取消').onClick(() => this.cancelDraft())
+          Text('写下要保存的字词或姓名').width('100%').fontSize(18).fontColor($r('app.color.body'))
+          TextInput({ placeholder: '字、词或姓名', text: this.draft }).id('bookWord').maxLength(32)
+            .height(60).fontSize(22).fontColor($r('app.color.ink')).placeholderColor($r('app.color.muted'))
+            .backgroundColor($r('app.color.surface_card')).borderRadius(14)
+            .border({ width: 1, color: $r('app.color.hairline') }).padding({ left: 16, right: 16 })
+            .onChange(v => this.draft = v)
+          Text('备注可以帮助区分同音姓名，也可以不填').width('100%').fontSize(18).fontColor($r('app.color.body'))
+          TextInput({ placeholder: '例如：楼上邻居', text: this.note }).id('bookNote').maxLength(48)
+            .height(60).fontSize(22).fontColor($r('app.color.ink')).placeholderColor($r('app.color.muted'))
+            .backgroundColor($r('app.color.surface_card')).borderRadius(14)
+            .border({ width: 1, color: $r('app.color.hairline') }).padding({ left: 16, right: 16 })
+            .onChange(v => this.note = v)
+          AppActionButton({ icon: $r('sys.symbol.checkmark_circle'), label: '核对写法', tone: ActionTone.Primary,
+            available: !!this.draft.trim(), onAction: () => { this.checking = true; this.message = ''; } })
+          AppActionButton({ icon: $r('sys.symbol.xmark'), label: '取消', onAction: () => this.cancelDraft() })
         } else {
-          Button({ type: ButtonType.Normal }) {
-            Row({ space: 12 }) {
-              SymbolGlyph($r('sys.symbol.mic')).fontSize(27).fontColor([Color.White])
-              Text(this.listening ? '取消收音' : '语音查找').fontSize(22).fontColor(Color.White)
-            }.padding(10)
-          }.width('100%').borderRadius(12).backgroundColor('#285752').enabled(this.rows.length > 0).onClick(() => {
-            if (this.listening) { this.stopLookup(); this.message = ''; } else this.search();
-          })
-          Button({ type: ButtonType.Normal }) {
-            Row({ space: 12 }) {
-              SymbolGlyph($r('sys.symbol.book')).fontSize(27).fontColor([Color.White])
-              Text('浏览字词').fontSize(22).fontColor(Color.White)
-            }.padding(10)
-          }.width('100%').borderRadius(12).backgroundColor('#285752').onClick(() => this.startBrowse())
-          Button('添加字词或姓名').onClick(() => { this.stopLookup(); this.editing = true; this.message = ''; })
-          if (!this.rows.length) { Text('本里还没有字词。可以在读完一段文字后保存，也可以在这里添加。') }
+          AppActionButton({ icon: $r('sys.symbol.mic'), label: this.listening ? '取消收音' : '语音查找',
+            tone: ActionTone.Primary, available: this.rows.length > 0, onAction: () => {
+              if (this.listening) { this.stopLookup(); this.message = ''; } else this.search();
+            } })
+          AppActionButton({ icon: $r('sys.symbol.book'), label: '浏览字词', onAction: () => this.startBrowse() })
+          AppActionButton({ icon: $r('sys.symbol.square_and_pencil'), label: '添加字词或姓名',
+            onAction: () => { this.stopLookup(); this.editing = true; this.message = ''; } })
+          if (!this.rows.length) {
+            AppStatusCard({ icon: $r('sys.symbol.book'),
+              message: '本里还没有字词。读完一段文字后可以留下想认的词，也可以请家人在这里添加姓名。', tone: StatusTone.Info })
+          }
           ForEach(this.page(), (w: Word, i: number) => {
             Button({ type: ButtonType.Normal }) {
-              Row({ space: 12 }) {
-                Text(String(i + 1)).fontSize(24)
-                Column() {
-                  Text(w.text).fontSize(25)
-                  if (w.note) { Text(w.note).fontSize(18) }
-                }.alignItems(HorizontalAlign.Start)
-              }.padding(8)
-            }.width('100%').borderRadius(12).backgroundColor('#DBEBE8')
+              Row({ space: 14 }) {
+                Text(String(i + 1)).fontSize(26).fontWeight(FontWeight.Bold).fontColor($r('app.color.primary'))
+                Column({ space: 4 }) {
+                  Text(w.text).fontSize(25).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+                  if (w.note) { Text(w.note).fontSize(18).fontColor($r('app.color.body')) }
+                }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+                SymbolGlyph($r('sys.symbol.speaker_wave_2')).fontSize(24).fontColor([$r('app.color.primary')])
+              }.width('100%').padding(16)
+            }.width('100%').borderRadius(16).backgroundColor($r('app.color.primary_soft'))
+            .border({ width: 1, color: $r('app.color.hairline') })
             .accessibilityText('听：' + this.describe(w)).onClick(() => this.openWord(w))
           }, (w: Word, i: number) => String(w.added) + ':' + String(i))
-          if (this.page().length) { Button('听这一组').onClick(() => this.readGroup()) }
+          if (this.page().length) {
+            AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '听这一组', onAction: () => this.readGroup() })
+          }
           if (this.entries().length > 4) {
-            Row({ space: 12 }) {
-              Button('上一组').enabled(this.group > 0).onClick(() => { this.group--; this.readGroup(); })
-              Button('下一组').enabled((this.group + 1) * 4 < this.entries().length).onClick(() => { this.group++; this.readGroup(); })
-            }
+            Grid() {
+              GridItem() { AppActionButton({ icon: $r('sys.symbol.chevron_left'), label: '上一组', available: this.group > 0,
+                onAction: () => { this.group--; this.readGroup(); } }) }
+              GridItem() { AppActionButton({ icon: $r('sys.symbol.chevron_right'), label: '下一组',
+                available: (this.group + 1) * 4 < this.entries().length,
+                onAction: () => { this.group++; this.readGroup(); } }) }
+            }.columnsTemplate('1fr 1fr').columnsGap(10).width('100%')
           }
         }
-        Text(this.message)
-        Button('停止朗读').onClick(() => { if (this.listening) { this.stopLookup(); this.message = ''; } else this.voice.stop(); })
-        Button('回首页').enabled(!this.busy).onClick(() => this.getUIContext().getRouter().back())
-      }.width('100%').constraintSize({ maxWidth: 440 }).padding(16)
-    }.width('100%').height('100%')
+        if (this.message && !this.deleting) {
+          AppStatusCard({ icon: this.listening ? $r('sys.symbol.mic') : $r('sys.symbol.speaker_wave_2'), message: this.message,
+            tone: this.message.includes('没有') || this.message.includes('没找到') || this.message.includes('打不开') ?
+              StatusTone.Error : this.message.includes('已保存') || this.message.includes('已删除') ? StatusTone.Success : StatusTone.Info })
+        }
+        if (this.message || this.listening) {
+          AppActionButton({ icon: $r('sys.symbol.xmark'), label: '停止朗读', onAction: () => {
+            if (this.listening) { this.stopLookup(); this.message = ''; } else this.voice.stop();
+          } })
+        }
+      }.width('100%').constraintSize({ minHeight: '100%', maxWidth: 440 })
+        .padding({ left: 20, right: 20, top: 4, bottom: 28 })
+      }.width('100%').layoutWeight(1)
+    }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
   }
 }

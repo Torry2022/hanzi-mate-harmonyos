@@ -24,6 +24,8 @@ parser.add_argument("--remove-test-word", action="store_true", help="on a test b
 parser.add_argument("--deny-microphone", action="store_true", help="on the test emulator only, decline an ungranted microphone and browse")
 parser.add_argument("--paged-browse", action="store_true", help="with the saved family pair and sample word, test returning to a later group")
 parser.add_argument("--answer-first-review", action="store_true", help="on a fresh test book, answer the saved word's first listening question")
+parser.add_argument("--physical-review-outcomes", action="store_true", help="on the authorised phone, check retry, reveal and skip with the public sample word")
+parser.add_argument("--physical-missing-question", action="store_true", help="on the authorised phone, keep an unchecked source word out of multiple-choice review")
 parser.add_argument("--review-intervals", action="store_true", help="on the known synthetic test book only, check review outcomes and restart")
 parser.add_argument("--notice-practice", action="store_true", help="recognize a saved word in a different authored notice, leave before answering and hear the answer on request")
 args = parser.parse_args()
@@ -32,9 +34,9 @@ if args.ocr and args.no_ocr:
 if args.mate_ocr_only and any(v for k, v in vars(args).items() if k not in ("target","mate_ocr_only")):
     parser.error("Do not combine the physical phone check with emulator scenarios.")
 if args.physical_phone:
-    allowed = {"target", "physical_phone", "ocr", "selected_meaning", "sound", "explain"}
+    allowed = {"target", "physical_phone", "ocr", "selected_meaning", "sound", "explain", "answer_first_review", "physical_review_outcomes", "physical_missing_question"}
     if any(v for k, v in vars(args).items() if k not in allowed):
-        parser.error("Physical phone mode permits only sample OCR, selected meaning, sound and generation checks.")
+        parser.error("Physical phone mode permits only public sample, sound, generation and review checks.")
 if not args.mate_ocr_only and not args.physical_phone and not re.fullmatch(r"127\.0\.0\.1:\d+", args.target):
     parser.error("This smoke test only runs on a loopback emulator.")
 
@@ -75,6 +77,32 @@ def tap(label):
     shell("uitest", "uiInput", "click", *center(label))
 
 
+def tap_after_scroll(label):
+    for _ in range(4):
+        try:
+            tap(label)
+            return
+        except AssertionError:
+            shell("uitest", "uiInput", "swipe", "630", "2300", "630", "900", "300")
+            time.sleep(.3)
+    tap(label)
+
+
+def go_home():
+    for _ in range(6):
+        try:
+            find("读生活文字")
+            return
+        except AssertionError:
+            pass
+        try:
+            tap("首页")
+        except AssertionError:
+            shell("uitest", "uiInput", "keyEvent", "Back")
+        time.sleep(.3)
+    raise AssertionError("could not return to the home page")
+
+
 if args.mate_ocr_only:
     if (shell("param","get","const.product.devicetype").strip() != "phone"
         or shell("param","get","const.product.model").strip() != args.mate_ocr_only
@@ -87,6 +115,7 @@ elif args.physical_phone:
 else:
     assert "emulator" in shell("param", "get", "const.product.model").lower()
 shell("aa", "start", "-b", BUNDLE, "-a", "EntryAbility")
+go_home()
 if args.deny_microphone:
     perm = shell("atm", "dump", "-t", "-b", BUNDLE)
     assert re.search(r'"permissionName"\s*:\s*"ohos.permission.MICROPHONE"\s*,\s*"grantStatus"\s*:\s*-1', perm), "refusing to change an existing microphone grant"
@@ -109,7 +138,7 @@ if args.deny_microphone:
     find("没有开启麦克风。可以直接浏览本里的字词。")
     tap("浏览字词")
     find("听这一组")
-    tap("回首页")
+    tap("首页")
     print("PASS: declined microphone, kept the book and reached browse without typing", flush=True)
 pair = [("温宁", "楼上邻居"), ("温凝", "合唱队友")]
 if args.family_names:
@@ -147,7 +176,7 @@ if args.family_names or args.browse_family_fixtures:
         find(name + "，" + note)
         shell("uitest", "uiInput", "keyEvent", "Back")
         find(note)
-    tap("回首页")
+    tap("首页")
     find("读生活文字")
     print("PASS: two spellings and notes survived restart; each detail returns to its own group", flush=True)
 if args.manage_book:
@@ -166,9 +195,9 @@ if args.manage_book:
     find("要删除温宁，楼上邻居吗？这条的练习记录也会删除。")
     shell("uitest","uiInput","keyEvent","Back")
     find("保留这条。")
-    tap("返回字词本")
+    tap("返回")
     find("楼上邻居")
-    tap("回首页")
+    tap("首页")
 if args.sound:
     tap("朗读声音")
     def preview(label, expected):
@@ -244,7 +273,7 @@ if args.ocr or args.mate_ocr_only:
     tap("听解释或学词")
     find("选中的原文")
     find(single)
-    tap("返回原处")
+    tap("返回")
     assert find("selectedOriginal")["text"] == single
     tap("读几行")
     photo_tap(280,370)
@@ -283,7 +312,7 @@ if args.selected_meaning:
     find("东门施工，行人请从西门绕行。")
     tap("换份示例")
     tap("换份示例")
-    find("试读 · 失物招领")
+    find("试读：失物招领")
     print("PASS: selected exactly 施工, requested its authored meaning, returned to the same notice without requesting whole-notice generation", flush=True)
 if args.cancel_explanation:
     tap("听解释")
@@ -302,8 +331,8 @@ if args.explain:
     assert all(s.startswith("这段话的意思是：") for s in (first, second)), "a sample did not receive a generated explanation"
     tap("换份示例")
     tap("换份示例")
-word = "钥匙" if args.source_word else "认领"
-if args.source_word:
+word = "钥匙" if args.source_word or args.physical_missing_question else "认领"
+if args.source_word or args.physical_missing_question:
     tap("从原文选词")
     tap(word)
 else:
@@ -320,21 +349,72 @@ if args.manage_book and not args.source_word:
     tap("听词义和例句")
     find("认领。把自己丢的东西领回来。比如：有人捡到一把雨伞，请失主到服务台认领。")
     print("PASS: cancelled correction, backed out of deletion, reopened a saved lesson and requested its meaning", flush=True)
-tap("回首页")
+tap("首页")
 tap("练一练")
-try:
-    find("确认选择")
-except AssertionError:
-    tap("现在再练")
-    find("确认选择")
+if args.physical_missing_question:
+    try:
+        find("确认选择")
+    except AssertionError:
+        tap("现在再练")
+        find("确认选择")
+    tap_after_scroll("跳过")
+    find("有些词还没有合适的复习题。可以到字词本听读。")
+    tap("去字词本听读")
+    tap("浏览字词")
+    tap(word)
+    tap("删除这条")
+    find("要删除" + word + "吗？这条的练习记录也会删除。")
+    tap("确认删除")
+    find("已删除。")
+else:
+    try:
+        find("确认选择")
+    except AssertionError:
+        tap("现在再练")
+        find("确认选择")
 if args.answer_first_review:
     find("听音选字")
     tap(re.compile(r"[123]\s+" + re.escape(word)))
     tap("确认选择")
     find(re.compile("选对了。" + re.escape(word) + "。.*"))
     print("PASS: answered listening question for " + word, flush=True)
-tap("回首页")
+if args.physical_review_outcomes:
+    find("听音选字")
+    wrong = find(re.compile(r"[123]\s+(?!" + re.escape(word) + r"$).+"))["text"]
+    tap(wrong)
+    tap("确认选择")
+    find("这次没有选中。可以再试一次，也可以听答案。")
+    tap("再试一次")
+    tap(re.compile(r"[123]\s+" + re.escape(word)))
+    tap("确认选择")
+    find(re.compile("选对了。" + re.escape(word) + "。.*"))
+    tap_after_scroll("继续复习")
+    find("这次能练的词已经练完了。")
+    tap("首页")
+
+    tap("练一练")
+    try:
+        find("确认选择")
+    except AssertionError:
+        tap("现在再练")
+    tap_after_scroll("听答案")
+    find(re.compile("这个词是" + re.escape(word) + "。.*"))
+    tap_after_scroll("继续复习")
+    find("这次能练的词已经练完了。")
+    tap("首页")
+
+    tap("练一练")
+    try:
+        find("确认选择")
+    except AssertionError:
+        tap("现在再练")
+    tap_after_scroll("跳过")
+    find("这次能练的词已经练完了。")
+    print("PASS: wrong answer, retry, reveal and skip all completed on the authorised phone", flush=True)
+tap("首页")
 find("读生活文字")
+if args.physical_missing_question:
+    print("PASS: unchecked source word stayed in the book without a manufactured question and was removed after the check", flush=True)
 print("PASS: save sample word, restart ability/process, find and hear word request, enter and exit review")
 if args.notice_practice:
     tap("读生活文字")
@@ -369,7 +449,7 @@ if args.notice_practice:
     find("这个词是认领。把自己丢的东西领回来。")
     tap("返回原文")
     find(other)
-    tap("回首页")
+    tap("首页")
     find("读生活文字")
     print("PASS: same saved word in a different sample, optional audio choices, exit to exact notice, original playback and explicit answer", flush=True)
 if args.remove_test_word:
@@ -383,7 +463,7 @@ if args.remove_test_word:
         # Only this exact success authorizes deleting our newly created test entry.
         find("已保存：" + term)
         tap("返回原文")
-        tap("回首页")
+        tap("首页")
     def remove_fresh():
         tap("字词本")
         tap("浏览字词")
@@ -400,7 +480,7 @@ if args.remove_test_word:
         find("要删除" + term + "吗？这条的练习记录也会删除。")
         tap("确认删除")
         find("已删除。")
-        tap("回首页")
+        tap("首页")
     for attempt in range(2):
         save_fresh()
         tap("练一练")
@@ -411,13 +491,13 @@ if args.remove_test_word:
             tap(choice)
             tap("确认选择")
             find(re.compile("选对了。" + term + "。.*"))
-        tap("回首页")
+        tap("首页")
         remove_fresh()
         shell("aa","force-stop",BUNDLE)
         shell("aa","start","-b",BUNDLE,"-a","EntryAbility")
         tap("练一练")
         find("今天没有到时间要复习的词。想练的话，也可以现在练。")
-        tap("回首页")
+        tap("首页")
     print("PASS: newly added test word answered, removed, absent from due queue, re-added with a fresh first question and removed again", flush=True)
 if args.review_intervals:
     tap("练一练")
@@ -446,7 +526,7 @@ if args.review_intervals:
                 wrong = next(s for s in labels if s.split(maxsplit=1)[1] != term)
                 # Selecting without confirming, then leaving, keeps this same question due.
                 tap(wrong)
-                tap("回首页")
+                tap("首页")
                 tap("练一练")
                 assert {s.split(maxsplit=1)[1] for s in choices()} == known[term]
                 tap(re.compile(r"[123]\s+" + re.escape(wrong.split(maxsplit=1)[1])))
@@ -475,7 +555,7 @@ if args.review_intervals:
     find("今天没有到时间要复习的词。想练的话，也可以现在练。")
     tap("现在再练")
     find("确认选择")
-    tap("回首页")
+    tap("首页")
     find("读生活文字")
     print("PASS: observed actions", touched, "; after restart none due, voluntary practice can open and exit", flush=True)
 if args.paged_browse:
@@ -490,16 +570,16 @@ if args.paged_browse:
             find("已保存：" + term)
         except AssertionError:
             find("这个词已经在字词本里了。")
-    tap("回首页")
+    tap("首页")
     tap("字词本")
     tap("浏览字词")
     tap("下一组")
     tap("绕行")
     find("再听一次")
-    tap("返回字词本")
+    tap("返回")
     find("绕行")
     assert find("上一组")["enabled"] in (True, "true")
     tap("上一组")
     find("温宁")
-    tap("回首页")
+    tap("首页")
     print("PASS: opened a word from the second group and returned to the same group", flush=True)

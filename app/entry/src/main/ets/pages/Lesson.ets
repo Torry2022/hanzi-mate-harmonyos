@@ -6,6 +6,7 @@ import { cancelExplanation, explainLocal } from '../learning/LocalExplain';
 import nativeReader from 'libreader_model.so';
 import { canExtend, sourceWords, SourceWord } from '../learning/SourceWords';
 import { noticeQuestion, NoticeQuestion } from '../learning/NoticePractice';
+import { ActionTone, AppActionButton, AppHeader, AppStatusCard, StatusTone } from '../ui/AppComponents';
 
 interface SourceParams { source?: string; samplePhoto?: boolean; priorCues?: string[] }
 const sampleNotices: string[] = ['在小区门口捡到一串钥匙，请失主到门卫室认领。', '东门施工，行人请从西门绕行。',
@@ -130,75 +131,128 @@ struct Lesson {
     finally { this.saving = false; }
   }
   @Builder wordPicker() {
-    Text('从原文选词').fontSize(26)
-    Text(this.source).fontSize(20).maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })
+    Column({ space: 8 }) {
+      Text('原文').width('100%').fontSize(17).fontColor($r('app.color.muted'))
+      Text(this.source).width('100%').fontSize(21).lineHeight(31).fontColor($r('app.color.ink'))
+        .maxLines(4).textOverflow({ overflow: TextOverflow.Ellipsis })
+    }.width('100%').padding(16).borderRadius(16).backgroundColor($r('app.color.surface_card'))
+      .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
     Flex({ wrap: FlexWrap.Wrap }) {
       ForEach(this.candidates.slice(this.group * 8, this.group * 8 + 8), (w: SourceWord, local: number) => {
-        Button(w.text).id('word-at-' + String(w.start)).margin(3)
-          .backgroundColor(this.group * 8 + local >= this.first && this.group * 8 + local <= this.last ? '#285752' : '#505D65')
+        Button({ type: ButtonType.Normal }) {
+          Text(w.text).fontSize(21).fontWeight(FontWeight.Medium)
+            .fontColor(this.group * 8 + local >= this.first && this.group * 8 + local <= this.last ?
+              $r('app.color.on_primary') : $r('app.color.ink'))
+        }.id('word-at-' + String(w.start)).margin(4).height(52).padding({ left: 16, right: 16 }).borderRadius(14)
+          .backgroundColor(this.group * 8 + local >= this.first && this.group * 8 + local <= this.last ?
+            $r('app.color.primary') : $r('app.color.surface_card'))
+          .border({ width: 1, color: this.group * 8 + local >= this.first && this.group * 8 + local <= this.last ?
+            $r('app.color.primary') : $r('app.color.hairline') })
           .enabled(!this.saving).onClick(() => this.preview(this.group * 8 + local, this.group * 8 + local))
       }, (w: SourceWord) => String(w.start))
-    }
+    }.width('100%')
     if (this.candidates.length > 8) {
-      Row({ space: 8 }) {
-        Button('上一组').enabled(this.group > 0 && !this.saving).onClick(() => { this.group--; this.studying = ''; this.first = -1; this.last = -1; this.say('上一组。'); })
-        Button('下一组').enabled((this.group + 1) * 8 < this.candidates.length && !this.saving).onClick(() => { this.group++; this.studying = ''; this.first = -1; this.last = -1; this.say('下一组。'); })
-      }
+      Grid() {
+        GridItem() { AppActionButton({ icon: $r('sys.symbol.chevron_left'), label: '上一组',
+          available: this.group > 0 && !this.saving,
+          onAction: () => { this.group--; this.studying = ''; this.first = -1; this.last = -1; this.say('上一组。'); } }) }
+        GridItem() { AppActionButton({ icon: $r('sys.symbol.chevron_right'), label: '下一组',
+          available: (this.group + 1) * 8 < this.candidates.length && !this.saving,
+          onAction: () => { this.group++; this.studying = ''; this.first = -1; this.last = -1; this.say('下一组。'); } }) }
+      }.columnsTemplate('1fr 1fr').columnsGap(10).width('100%')
     }
     if (this.studying) {
-      Text(this.studying).fontSize(32)
-      Button('再听一次').onClick(() => this.say(this.studying))
+      Column({ space: 6 }) {
+        Text('准备保存').fontSize(17).fontColor($r('app.color.muted'))
+        Text(this.studying).fontSize(34).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+      }.width('100%').padding(16).borderRadius(16).backgroundColor($r('app.color.accent_soft'))
+        .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+      AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '再听一次', onAction: () => this.say(this.studying) })
       if (selectedMeaning(this.studying)) {
-        Button('听这个词的意思').onClick(() => this.say(this.studying + '，' + selectedMeaning(this.studying)))
+        AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '听这个词的意思',
+          onAction: () => this.say(this.studying + '，' + selectedMeaning(this.studying)) })
       }
       if (canExtend(this.candidates, this.first, this.last)) {
-        Button('连着下一个词读').enabled(!this.saving).onClick(() => {
-          this.preview(this.first, this.last + 1); this.group = Math.floor(this.last / 8)
-        })
+        AppActionButton({ icon: $r('sys.symbol.arrow_right'), label: '连着下一个词读', available: !this.saving,
+          onAction: () => { this.preview(this.first, this.last + 1); this.group = Math.floor(this.last / 8); } })
       }
-      Button('加入字词本').enabled(!this.saving).onClick(() => this.save())
+      AppActionButton({ icon: $r('sys.symbol.book'), label: '加入字词本', tone: ActionTone.Primary,
+        available: !this.saving, onAction: () => this.save() })
     }
-    Text(this.detail).fontSize(18)
-    Button('停止朗读').onClick(() => this.voice.stop())
-    Button('返回原文').enabled(!this.saving).onClick(() => this.leaveWords())
+    if (this.detail) {
+      AppStatusCard({ icon: $r('sys.symbol.speaker_wave_2'), message: this.detail,
+        tone: this.detail.includes('没有') || this.detail.includes('不可用') ? StatusTone.Error : StatusTone.Info })
+    }
+    AppActionButton({ icon: $r('sys.symbol.xmark'), label: '停止朗读', onAction: () => this.voice.stop() })
+    AppActionButton({ icon: $r('sys.symbol.chevron_left'), label: '返回原文', available: !this.saving,
+      onAction: () => this.leaveWords() })
   }
   build() {
-    Scroll() {
-      Column({ space: 14 }) {
+    Column() {
+      AppHeader({ title: this.choosing ? '从原文选词' :
+        (this.sample ? ['试读：失物招领','试读：道路施工','试读：值班室告示'][this.sampleIndex] : '听解释与学词'),
+        showHome: true,
+        onBack: () => { if (this.choosing) this.leaveWords(); else this.getUIContext().getRouter().back(); },
+        onHome: () => { this.cancel(); this.getUIContext().getRouter().back({ url: 'pages/Home' }); } })
+        .padding({ left: 20, right: 20, top: 20, bottom: 12 })
+      Scroll() {
+      Column({ space: 16 }) {
         if (this.choosing) { this.wordPicker() } else {
-        Text(this.sample ? ['试读 · 失物招领','试读 · 道路施工','试读 · 值班室告示'][this.sampleIndex] : '选中的原文').fontSize(24)
-        Text(this.source).fontSize(28)
-        Button('听原文').onClick(() => { this.cancel(); this.cued.add(this.source); this.say(this.source); })
-        if (this.question) { Button('自己认一个词').onClick(() => this.practice()) }
-        Button('听解释').enabled(!this.generating).onClick(() => this.explain())
-        Button('从原文选词').onClick(() => this.openWords())
-        ForEach(this.items(), (w: LessonItem) => {
-          Button('学词：' + w.text).onClick(() => {
-            this.cancel(); this.cued.add(this.source); this.studying = w.text; this.say(w.text + '。' + w.meaning + '比如：' + w.example)
-          })
-        }, (w: LessonItem) => w.text)
+        Column({ space: 8 }) {
+          Text(this.sample ? '示例原文' : '选中的原文').fontSize(17).fontColor($r('app.color.muted'))
+          Text(this.source).fontSize(25).lineHeight(37).fontColor($r('app.color.ink'))
+        }.width('100%').padding(18).borderRadius(18).backgroundColor($r('app.color.surface_card'))
+          .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
         if (this.studying) {
-          Text(this.studying).fontSize(36)
-          Button('加入字词本').enabled(!this.saving).onClick(() => this.save())
-        }
-        Text(this.detail).fontSize(18)
-        Button('停止').onClick(() => { this.cancel(); this.detail = '已停止'; })
-        if (this.sample) {
-          if (this.sampleIndex === 0) {
-            Button('在告示照片上选字').onClick(() => {
-              this.cancel(); this.getUIContext().getRouter().pushUrl({ url: 'pages/Index', params: { demoPhoto: true } })
-            })
+          Column({ space: 6 }) {
+            Text('正在学').fontSize(17).fontColor($r('app.color.muted'))
+            Text(this.studying).fontSize(34).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+          }.width('100%').padding(16).borderRadius(16).backgroundColor($r('app.color.accent_soft'))
+            .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+          AppActionButton({ icon: $r('sys.symbol.book'), label: '加入字词本', tone: ActionTone.Primary,
+            available: !this.saving, onAction: () => this.save() })
+          if (this.detail) {
+            AppStatusCard({ icon: $r('sys.symbol.speaker_wave_2'), message: this.detail,
+              tone: this.detail.includes('没能') || this.detail.includes('不可用') ? StatusTone.Error : StatusTone.Info })
           }
-          Button('换份示例').onClick(() => {
-            this.cancel(); this.sampleIndex = (this.sampleIndex + 1) % sampleNotices.length;
-            this.studying = ''; this.detail = ''; this.source = sampleNotices[this.sampleIndex]; this.matchQuestion();
-            this.say(this.question ? '这份告示里有字词本里的词。可以听原文，也可以先自己认一个词。' : '已换一份告示。点听原文就能听。');
-          })
+          AppActionButton({ icon: $r('sys.symbol.chevron_left'), label: '返回其他操作', available: !this.saving,
+            onAction: () => { this.cancel(); this.studying = ''; this.detail = ''; } })
+        } else {
+          AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '听原文', tone: ActionTone.Primary,
+            onAction: () => { this.cancel(); this.cued.add(this.source); this.say(this.source); } })
+          if (this.question) {
+            AppActionButton({ icon: $r('sys.symbol.checkmark_circle'), label: '自己认一个词', onAction: () => this.practice() })
+          }
+          AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: this.generating ? '正在解释' : '听解释',
+            available: !this.generating, onAction: () => this.explain() })
+          AppActionButton({ icon: $r('sys.symbol.book'), label: '从原文选词', onAction: () => this.openWords() })
+          ForEach(this.items(), (w: LessonItem) => {
+            AppActionButton({ icon: $r('sys.symbol.book'), label: '学词：' + w.text, onAction: () => {
+              this.cancel(); this.cued.add(this.source); this.studying = w.text; this.say(w.text + '。' + w.meaning + '比如：' + w.example)
+            } })
+          }, (w: LessonItem) => w.text)
+          if (this.detail) {
+            AppStatusCard({ icon: this.generating ? $r('sys.symbol.clock') : $r('sys.symbol.speaker_wave_2'), message: this.detail,
+              tone: this.detail.includes('没能') || this.detail.includes('不可用') ? StatusTone.Error : StatusTone.Info })
+          }
+          AppActionButton({ icon: $r('sys.symbol.xmark'), label: '停止', onAction: () => { this.cancel(); this.detail = '已停止'; } })
+          if (this.sample) {
+            if (this.sampleIndex === 0) {
+              AppActionButton({ icon: $r('sys.symbol.camera'), label: '在告示照片上选字', onAction: () => {
+                this.cancel(); this.getUIContext().getRouter().pushUrl({ url: 'pages/Index', params: { demoPhoto: true } })
+              } })
+            }
+            AppActionButton({ icon: $r('sys.symbol.arrow_right'), label: '换份示例', onAction: () => {
+              this.cancel(); this.sampleIndex = (this.sampleIndex + 1) % sampleNotices.length;
+              this.studying = ''; this.detail = ''; this.source = sampleNotices[this.sampleIndex]; this.matchQuestion();
+              this.say(this.question ? '这份告示里有字词本里的词。可以听原文，也可以先自己认一个词。' : '已换一份告示。点听原文就能听。');
+            } })
+          }
         }
-        Button('返回原处').onClick(() => this.getUIContext().getRouter().back())
-        Button('回首页').onClick(() => this.getUIContext().getRouter().back({ url: 'pages/Home' }))
         }
-      }.width('100%').constraintSize({ maxWidth: 440 }).padding(18)
-    }.width('100%').height('100%')
+      }.width('100%').constraintSize({ minHeight: '100%', maxWidth: 440 })
+        .padding({ left: 20, right: 20, top: 4, bottom: 28 })
+      }.width('100%').layoutWeight(1)
+    }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
   }
 }
