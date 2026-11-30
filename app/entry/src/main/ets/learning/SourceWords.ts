@@ -18,6 +18,28 @@ export function canExtend(words: SourceWord[], first: number, last: number): boo
     words[last].end === words[last+1].start && words[last+1].end - words[first].start <= 32;
 }
 
+// Prefer a checked whole term when the tokenizer split it into adjacent
+// characters. Other tokens stay available and no punctuation is crossed.
+export function preferWholeTerms(words: SourceWord[], allowed: string[]): SourceWord[] {
+  const result: SourceWord[] = [];
+  for (let i = 0; i < words.length; i++) {
+    let text = words[i].text;
+    let best = allowed.includes(text) ? i : -1;
+    for (let j = i; allowed.some(s => s.startsWith(text)) && canExtend(words, i, j); j++) {
+      text += words[j + 1].text;
+      if (allowed.includes(text)) best = j + 1;
+    }
+    if (best > i) {
+      result.push({ start: words[i].start, end: words[best].end,
+        text: words.slice(i, best + 1).map(w => w.text).join('') });
+      i = best;
+    } else {
+      result.push(words[i]);
+    }
+  }
+  return result;
+}
+
 // ICU may return 认 / 领. Match the saved spelling across whole adjacent
 // tokens, never part of another token or across a gap in the original.
 export function firstWholeTerm(words: SourceWord[], allowed: string[]): SourceWord | undefined {

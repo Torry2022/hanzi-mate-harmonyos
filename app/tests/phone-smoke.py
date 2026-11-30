@@ -88,6 +88,20 @@ def tap_after_scroll(label):
     tap(label)
 
 
+def tap_picker_word(word):
+    for _ in range(8):
+        try:
+            tap(word)
+            return
+        except AssertionError:
+            pass
+        try:
+            tap("下一组")
+        except AssertionError:
+            break
+    raise AssertionError("word not found in picker: " + word)
+
+
 def go_home():
     for _ in range(6):
         try:
@@ -340,11 +354,10 @@ if args.explain:
     tap_after_scroll("换份示例")
     tap_after_scroll("换份示例")
 word = "钥匙" if args.source_word or args.physical_missing_question else "认领"
-if args.source_word or args.physical_missing_question:
-    tap("从原文选词")
-    tap(word)
-else:
-    tap("学词：" + word)
+tap("从原文选词")
+tap_picker_word(word)
+shell("uitest", "uiInput", "swipe", "630", "2400", "630", "1700", "300")
+time.sleep(.3)
 tap("加入字词本")
 find(re.compile(r"(?:已保存：|已加入复习：)" + re.escape(word) + r"|这个词已经在字词本里了。"))
 shell("aa", "force-stop", BUNDLE)
@@ -431,8 +444,8 @@ if args.notice_practice:
     tap("换份示例")
     other = "失物架上有一副眼镜，请到值班室认领。"
     find(other)
-    find("这份告示里有字词本里的词。可以听原文，也可以先自己认一个词。")
-    tap("自己认一个词")
+    find("这份告示里有字词本里的词。可以先听原文。需要时也能听解释、从原文选词，或认读其中学过的词。")
+    tap("认读学过的词")
     find("在示例里认词")
     find("看字选音")
     assert find("确认选择")["enabled"] in (False, "false")
@@ -440,7 +453,7 @@ if args.notice_practice:
     tap("返回原文")
     find(other)
     tap("听原文")
-    tap("自己认一个词")
+    tap("认读学过的词")
     for index in range(1, 4):
         tap(re.compile(str(index) + r"\s+试听"))
         tap("确认选择")
@@ -452,7 +465,7 @@ if args.notice_practice:
     else:
         raise AssertionError("none of the three pronunciations matched the saved word")
     tap("返回原文")
-    tap("自己认一个词")
+    tap("认读学过的词")
     tap("听答案")
     find("这个词是认领。把自己丢的东西领回来。")
     tap("返回原文")

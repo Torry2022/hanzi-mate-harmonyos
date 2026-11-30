@@ -3,7 +3,7 @@ import { exerciseFor, LessonItem, orderForReview, recordPractice, reviewPlan, sc
 import { readBook, writeBook } from '../learning/WordStore';
 import { Voice } from '../reading/Voice';
 import { NoticeQuestion } from '../learning/NoticePractice';
-import { ActionTone, AppActionButton, AppHeader, AppStatusCard, StatusTone } from '../ui/AppComponents';
+import { ActionTone, AppActionButton, AppCardLabel, AppHeader, AppStatusCard, StatusTone } from '../ui/AppComponents';
 
 @Entry
 @Component
@@ -119,7 +119,7 @@ struct Review {
           }
           if (this.notice) {
             Column({ space: 8 }) {
-              Text('原文').fontSize(17).fontColor($r('app.color.muted'))
+              AppCardLabel({ icon: $r('sys.symbol.doc_text'), label: '原文' })
               Text() {
                 Span(this.notice.source.slice(0, this.notice.offset))
                 Span(this.item.text).fontWeight(FontWeight.Bold).decoration({ type: TextDecorationType.Underline })
@@ -129,7 +129,7 @@ struct Review {
               .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
           } else if (this.mode === 1) {
             Column({ space: 6 }) {
-              Text('看这个词').fontSize(17).fontColor($r('app.color.muted'))
+              AppCardLabel({ icon: $r('sys.symbol.book'), label: '看这个词' })
               Text(this.item.text).fontSize(42).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
             }.width('100%').padding(18).borderRadius(18).backgroundColor($r('app.color.accent_soft'))
               .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
@@ -143,9 +143,11 @@ struct Review {
                     Text(String(this.options.indexOf(piece) + 1) + ' ' + piece)
                       .fontSize(21).fontWeight(FontWeight.Medium)
                       .fontColor(this.options[this.selected] === piece ? $r('app.color.on_primary') : $r('app.color.ink'))
-                  }.height(54).margin(4).padding({ left: 14, right: 14 }).borderRadius(14)
+                  }.constraintSize({ minHeight: 54 }).margin(4)
+                    .padding({ left: 14, right: 14, top: 10, bottom: 10 }).borderRadius(14)
                     .backgroundColor(this.options[this.selected] === piece ? $r('app.color.primary') : $r('app.color.surface_card'))
                     .border({ width: 1, color: this.options[this.selected] === piece ? $r('app.color.primary') : $r('app.color.hairline') })
+                    .accessibilityText(String(this.options.indexOf(piece) + 1) + ' ' + piece)
                     .enabled(!this.settled && !this.saving).onClick(() => this.selected = this.options.indexOf(piece))
                 } else { Text(piece).fontSize(21).fontColor($r('app.color.ink')).margin({ left: 2, right: 2 }) }
               }, (piece: string, i: number) => String(i) + piece)
@@ -162,7 +164,8 @@ struct Review {
                   SymbolGlyph($r('sys.symbol.checkmark_circle')).fontSize(25).fontColor([$r('app.color.on_primary')])
                 }
               }.width('100%')
-            }.enabled(!this.settled && !this.saving).width('100%').height(68).padding({ left: 18, right: 18 })
+            }.enabled(!this.settled && !this.saving).width('100%').constraintSize({ minHeight: 68 })
+              .padding({ left: 18, right: 18, top: 16, bottom: 16 })
               .borderRadius(16).backgroundColor(this.selected === i ? $r('app.color.primary') : $r('app.color.surface_card'))
               .border({ width: 1, color: this.selected === i ? $r('app.color.primary') : $r('app.color.hairline') })
               .accessibilityText(String(i + 1) + ' ' + (this.mode === 1 ? '试听' : s)).onClick(() => {
@@ -216,7 +219,7 @@ struct Review {
             message: this.feedback, tone: this.wrong || this.feedback.includes('打不开') || this.feedback.includes('没有记下') ?
               StatusTone.Error : StatusTone.Success })
         }
-        AppActionButton({ icon: $r('sys.symbol.xmark'), label: '停止朗读', onAction: () => this.voice.stop() })
+        AppActionButton({ icon: $r('sys.symbol.stop_circle'), label: '停止朗读', onAction: () => this.voice.stop() })
       }.width('100%').constraintSize({ minHeight: '100%', maxWidth: 440 })
         .padding({ left: 20, right: 20, top: 4, bottom: 28 })
       }.width('100%').layoutWeight(1)

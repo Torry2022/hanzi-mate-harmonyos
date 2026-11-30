@@ -181,8 +181,12 @@ struct Book {
               onAction: () => { this.deleting = false; this.say('保留这条。'); } })
           } else {
             AppActionButton({ icon: $r('sys.symbol.square_and_pencil'), label: '修改写法或备注', onAction: () => this.correct() })
-            AppActionButton({ icon: $r('sys.symbol.trash'), label: '删除这条', tone: ActionTone.Danger, onAction: () => {
-              if (this.focused) { this.deleting = true; this.say('要删除' + this.describe(this.focused) + '吗？这条的练习记录也会删除。'); }
+            AppActionButton({ icon: $r('sys.symbol.trash'), label: '删除这条', onAction: () => {
+              if (this.focused) {
+                this.deleting = true;
+                this.say('要删除' + this.describe(this.focused) + '吗？' +
+                  (this.focused.learnedFromText ? '这条的练习记录也会删除。' : '删除后不能恢复。'));
+              }
             } })
           }
         } else if (this.checking) {
@@ -207,15 +211,17 @@ struct Book {
         } else if (this.editing) {
           Text('写下要保存的字词或姓名').width('100%').fontSize(18).fontColor($r('app.color.body'))
           TextInput({ placeholder: '字、词或姓名', text: this.draft }).id('bookWord').maxLength(32)
-            .height(60).fontSize(22).fontColor($r('app.color.ink')).placeholderColor($r('app.color.muted'))
+            .constraintSize({ minHeight: 60 }).fontSize(22).fontColor($r('app.color.ink')).placeholderColor($r('app.color.muted'))
             .backgroundColor($r('app.color.surface_card')).borderRadius(14)
             .border({ width: 1, color: $r('app.color.hairline') }).padding({ left: 16, right: 16 })
+            .accessibilityText('字、词或姓名')
             .onChange(v => this.draft = v)
           Text('备注可以帮助区分同音姓名，也可以不填').width('100%').fontSize(18).fontColor($r('app.color.body'))
           TextInput({ placeholder: '例如：楼上邻居', text: this.note }).id('bookNote').maxLength(48)
-            .height(60).fontSize(22).fontColor($r('app.color.ink')).placeholderColor($r('app.color.muted'))
+            .constraintSize({ minHeight: 60 }).fontSize(22).fontColor($r('app.color.ink')).placeholderColor($r('app.color.muted'))
             .backgroundColor($r('app.color.surface_card')).borderRadius(14)
             .border({ width: 1, color: $r('app.color.hairline') }).padding({ left: 16, right: 16 })
+            .accessibilityText('备注，可不填')
             .onChange(v => this.note = v)
           AppActionButton({ icon: $r('sys.symbol.checkmark_circle'), label: '核对写法', tone: ActionTone.Primary,
             available: !!this.draft.trim(), onAction: () => { this.checking = true; this.message = ''; } })
@@ -225,7 +231,8 @@ struct Book {
             tone: ActionTone.Primary, available: this.rows.length > 0, onAction: () => {
               if (this.listening) { this.stopLookup(); this.message = ''; } else this.search();
             } })
-          AppActionButton({ icon: $r('sys.symbol.book'), label: '浏览字词', onAction: () => this.startBrowse() })
+          AppActionButton({ icon: $r('sys.symbol.book'), label: '浏览字词', available: this.rows.length > 0,
+            onAction: () => this.startBrowse() })
           AppActionButton({ icon: $r('sys.symbol.square_and_pencil'), label: '添加字词或姓名',
             onAction: () => { this.stopLookup(); this.editing = true; this.message = ''; } })
           if (!this.rows.length) {
@@ -265,7 +272,7 @@ struct Book {
               StatusTone.Error : this.message.includes('已保存') || this.message.includes('已删除') ? StatusTone.Success : StatusTone.Info })
         }
         if (this.message || this.listening) {
-          AppActionButton({ icon: $r('sys.symbol.xmark'), label: '停止朗读', onAction: () => {
+          AppActionButton({ icon: $r('sys.symbol.stop_circle'), label: '停止朗读', onAction: () => {
             if (this.listening) { this.stopLookup(); this.message = ''; } else this.voice.stop();
           } })
         }

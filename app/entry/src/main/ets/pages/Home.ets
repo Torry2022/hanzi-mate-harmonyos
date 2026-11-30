@@ -2,21 +2,28 @@ import { Voice } from '../reading/Voice';
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { readBook } from '../learning/WordStore';
-import { exerciseFor, orderForReview } from '../learning/Words';
-import { AppActionButton, TaskCard, TaskTone } from '../ui/AppComponents';
+import { orderForReview } from '../learning/Words';
+import { AppActionButton, AppStatusCard, StatusTone, TaskCard, TaskTone } from '../ui/AppComponents';
 
 @Entry
 @Component
 struct Home {
   @State bookCount: number = 0;
   @State dueCount: number = 0;
+  @State summaryError: boolean = false;
   private voice: Voice = new Voice();
   private guide: string = '最大的相机卡片是读生活文字。下面左边是字词本，右边是练一练。';
-  aboutToAppear(): void {
+  private refresh(): void {
     try {
       const rows = readBook(this.getUIContext().getHostContext() as common.UIAbilityContext);
       this.bookCount = rows.length;
-      this.dueCount = orderForReview(rows).filter(w => exerciseFor(w) !== undefined).length;
+      this.dueCount = orderForReview(rows).length;
+      this.summaryError = false;
+    } catch { this.summaryError = true; }
+  }
+  aboutToAppear(): void {
+    this.refresh();
+    try {
       const db = preferences.getPreferencesSync(this.getUIContext().getHostContext() as common.UIAbilityContext, { name: 'guidance' });
       if (db.getSync('home-heard', false) !== true) {
         this.voice.say(this.guide, ok => {
@@ -25,6 +32,7 @@ struct Home {
       }
     } catch {}
   }
+  onPageShow(): void { this.refresh(); }
   private go(page: string): void {
     this.voice.stop();
     this.getUIContext().getRouter().pushUrl({ url: 'pages/' + page });
@@ -51,6 +59,10 @@ struct Home {
               badge: String(this.dueCount), compact: true, tone: TaskTone.Warm, onAction: () => this.go('Review') })
           }
         }.columnsTemplate('1fr 1fr').columnsGap(12).width('100%')
+        if (this.summaryError) {
+          AppStatusCard({ icon: $r('sys.symbol.exclamationmark_circle'),
+            message: '暂时没读出字词本数量。原来的内容没有被删除，可以进入字词本重试。', tone: StatusTone.Error })
+        }
         Grid() {
           GridItem() { AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '听首页说明',
             onAction: () => this.voice.say(this.guide, () => {}) }) }

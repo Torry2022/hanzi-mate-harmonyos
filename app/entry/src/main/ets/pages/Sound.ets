@@ -45,11 +45,13 @@ struct Sound {
     finally { this.saving = false; }
   }
   build() {
-    Scroll() {
-      Column({ space: 18 }) {
-        AppHeader({ title: '朗读声音', showHome: true,
-          onBack: () => { this.voice.close(); this.getUIContext().getRouter().back(); },
-          onHome: () => { this.voice.close(); this.getUIContext().getRouter().back({ url: 'pages/Home' }); } })
+    Column() {
+      AppHeader({ title: '朗读声音', showHome: true,
+        onBack: () => { this.voice.close(); this.getUIContext().getRouter().back(); },
+        onHome: () => { this.voice.close(); this.getUIContext().getRouter().back({ url: 'pages/Home' }); } })
+        .padding({ left: 20, right: 20, top: 20, bottom: 12 })
+      Scroll() {
+        Column({ space: 18 }) {
         AppStatusCard({ icon: $r('sys.symbol.speaker_wave_2'), message: this.message,
           tone: this.message.includes('没有') || this.message.includes('不能') ? StatusTone.Error :
             this.message.includes('已保存') ? StatusTone.Success : StatusTone.Info })
@@ -62,7 +64,9 @@ struct Sound {
           AppActionButton({ icon: $r('sys.symbol.checkmark_circle'), label: '用这个声音',
             tone: ActionTone.Primary, available: !this.saving, onAction: () => this.choose() })
         }
-      }.width('100%').constraintSize({ minHeight: '100%', maxWidth: 440 }).padding({ left: 20, right: 20, top: 20, bottom: 28 })
+        }.width('100%').constraintSize({ minHeight: '100%', maxWidth: 440 })
+          .padding({ left: 20, right: 20, top: 4, bottom: 28 })
+      }.width('100%').layoutWeight(1)
     }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
   }
 }

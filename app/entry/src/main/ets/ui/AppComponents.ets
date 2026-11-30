@@ -3,6 +3,19 @@ export enum ActionTone { Primary, Secondary, Quiet, Danger }
 export enum StatusTone { Info, Warm, Success, Error }
 
 @Component
+export struct AppCardLabel {
+  @Prop icon: Resource = $r('sys.symbol.doc_text');
+  @Prop label: string = '';
+
+  build() {
+    Row({ space: 8 }) {
+      SymbolGlyph(this.icon).fontSize(20).fontColor([$r('app.color.primary')])
+      Text(this.label).fontSize(17).fontWeight(FontWeight.Medium).fontColor($r('app.color.muted'))
+    }
+  }
+}
+
+@Component
 export struct AppHeader {
   @Prop title: string = '';
   @Prop showHome: boolean = true;
@@ -15,7 +28,7 @@ export struct AppHeader {
         SymbolGlyph(icon).fontSize(23).fontColor([$r('app.color.primary')])
         Text(label).fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.primary'))
       }
-    }.height(54).padding({ left: 13, right: 13 }).borderRadius(14)
+    }.constraintSize({ minHeight: 54 }).padding({ left: 13, right: 13, top: 12, bottom: 12 }).borderRadius(14)
       .backgroundColor($r('app.color.surface_card')).border({ width: 1, color: $r('app.color.hairline') })
       .stateEffect(true).accessibilityText(label === '首页' ? '回首页' : label).onClick(action)
   }
@@ -96,13 +109,12 @@ export struct TaskCard {
         Text(this.title).width('100%').fontSize(23).fontWeight(FontWeight.Bold)
           .fontColor(this.textColor()).textAlign(TextAlign.Start)
         Text(this.description).width('100%').fontSize(17).fontColor(this.textColor())
-          .opacity(this.tone === TaskTone.Primary ? 0.9 : 0.82).maxLines(2)
-          .textOverflow({ overflow: TextOverflow.Ellipsis }).textAlign(TextAlign.Start)
+          .opacity(this.tone === TaskTone.Primary ? 0.9 : 0.82).textAlign(TextAlign.Start)
       }.width('100%').alignItems(HorizontalAlign.Start)
     }.width('100%').constraintSize({ minHeight: this.compact ? 142 : 154 })
       .padding(this.compact ? 16 : 20).borderRadius(20).backgroundColor(this.cardColor())
       .border({ width: this.tone === TaskTone.Primary ? 0 : 1, color: $r('app.color.hairline') })
-      .stateEffect(true).accessibilityText(this.title + '。' + this.description)
+      .stateEffect(true).accessibilityText(this.title + (this.badge ? '，' + this.badge + '个' : '') + '。' + this.description)
       .onClick(() => this.onAction())
   }
 }
@@ -133,7 +145,8 @@ export struct AppActionButton {
         SymbolGlyph(this.icon).fontSize(25).fontColor([this.contentColor()])
         Text(this.label).fontSize(19).fontWeight(FontWeight.Medium).fontColor(this.contentColor())
       }.justifyContent(FlexAlign.Center)
-    }.width('100%').height(58).padding({ left: 14, right: 14 }).borderRadius(14)
+    }.width('100%').constraintSize({ minHeight: this.tone === ActionTone.Primary ? 64 : 58 })
+      .padding({ left: 14, right: 14, top: 14, bottom: 14 }).borderRadius(14)
       .backgroundColor(this.buttonColor())
       .border({ width: this.tone === ActionTone.Primary || this.tone === ActionTone.Danger ? 0 : 1,
         color: $r('app.color.hairline') })

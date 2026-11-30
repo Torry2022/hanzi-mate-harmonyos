@@ -10,7 +10,7 @@ import { Voice } from '../reading/Voice';
 import { noticeQuestion } from '../learning/NoticePractice';
 import { readBook } from '../learning/WordStore';
 import { lessons } from '../learning/Words';
-import { ActionTone, AppActionButton, AppHeader, AppStatusCard, StatusTone } from '../ui/AppComponents';
+import { ActionTone, AppActionButton, AppCardLabel, AppHeader, AppStatusCard, StatusTone } from '../ui/AppComponents';
 interface ReaderParams { demoPhoto?: boolean }
 
 @Entry
@@ -134,7 +134,7 @@ struct Index {
           readBook(this.getUIContext().getHostContext() as common.UIAbilityContext), demoPhoto ? 'sample' : 'photo', false);
       } catch { this.canPractice = false; }
       this.narrate(found.length ? '点照片里想听的那行字。想听一段，点下面的“读几行”。' +
-        (this.canPractice ? '也可以先点自己认词。' : '') :
+        (this.canPractice ? '想看看自己是否认得学过的词，也可以点“认读学过的词”。' : '') :
         (!this.supportsOCR ? '这是示例照片。这台设备不能识别照片里的字。' :
         failedOCR ? '这次没能识别照片里的字。可以返回重选。' : '这张照片里没认出字，可以换张照片。'));
     } catch (e) {
@@ -213,11 +213,13 @@ struct Index {
 
   build() {
     if (!this.photo) {
-      Scroll() {
-        Column({ space: 18 }) {
-          AppHeader({ title: '读生活文字', showHome: true,
-            onBack: () => this.getUIContext().getRouter().back(),
-            onHome: () => this.getUIContext().getRouter().back({ url: 'pages/Home' }) })
+      Column() {
+        AppHeader({ title: '读生活文字', showHome: true,
+          onBack: () => this.getUIContext().getRouter().back(),
+          onHome: () => this.getUIContext().getRouter().back({ url: 'pages/Home' }) })
+          .padding({ left: 20, right: 20, top: 20, bottom: 12 })
+        Scroll() {
+          Column({ space: 18 }) {
           if (this.supportsOCR) {
             AppActionButton({ icon: $r('sys.symbol.camera'), label: '拍照读文字', tone: ActionTone.Primary,
               available: !this.busy, onAction: () => this.choose(true) })
@@ -233,8 +235,9 @@ struct Index {
             AppStatusCard({ icon: this.busy ? $r('sys.symbol.clock') : $r('sys.symbol.speaker_wave_2'), message: this.hint,
               tone: this.hint.includes('不能') || this.hint.includes('没能') ? StatusTone.Error : StatusTone.Info })
           }
-        }.width('100%').constraintSize({ minHeight: '100%', maxWidth: 440 })
-          .padding({ left: 20, right: 20, top: 20, bottom: 28 })
+          }.width('100%').constraintSize({ minHeight: '100%', maxWidth: 440 })
+            .padding({ left: 20, right: 20, top: 4, bottom: 28 })
+        }.width('100%').layoutWeight(1)
       }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
     } else {
       Column({ space: 12 }) {
@@ -267,19 +270,21 @@ struct Index {
           GridItem() { AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: this.silentSelection ? '听原文' : '重听',
             available: !this.busy && !this.pickingRange && !this.choosingPractice && this.chosen.length > 0,
             onAction: () => this.play() }) }
-          GridItem() { AppActionButton({ icon: $r('sys.symbol.xmark'), label: '停止',
+          GridItem() { AppActionButton({ icon: $r('sys.symbol.stop_circle'), label: '停止',
             onAction: () => { this.voice.stop(); this.hint = '已停止'; } }) }
         }.columnsTemplate('1fr 1fr 1fr').columnsGap(8).width('100%')
         if (this.canPractice && !this.busy && !this.pickingRange) {
-          AppActionButton({ icon: $r('sys.symbol.checkmark_circle'), label: this.choosingPractice ? '取消认词' : '自己认词',
+          AppActionButton({ icon: $r('sys.symbol.checkmark_circle'),
+            label: this.choosingPractice ? '取消认读' : '认读学过的词',
             onAction: () => {
             this.choosingPractice = !this.choosingPractice;
-            this.narrate(this.choosingPractice ? '点想认的那一行。这次先不读给你听。' : '点想听的那一行。');
+            this.narrate(this.choosingPractice ?
+              '点一行，看看其中有没有自己认得的词。这次先不朗读。' : '点想听的那一行。');
           } })
         }
         if (!this.busy && !this.pickingRange && !this.choosingPractice && this.chosen.length > 0) {
           Column({ space: 8 }) {
-            Text('选中的原文').fontSize(17).fontColor($r('app.color.muted'))
+            AppCardLabel({ icon: $r('sys.symbol.doc_text'), label: '选中的原文' })
             Text(this.chosen.map((i: number) => this.lines[i].text).join('')).id('selectedOriginal')
               .fontSize(20).fontColor($r('app.color.ink')).maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })
           }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.surface_card'))
