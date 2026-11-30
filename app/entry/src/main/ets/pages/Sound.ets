@@ -52,8 +52,10 @@ struct Sound {
         .padding({ left: 20, right: 20, top: 20, bottom: 12 })
       Scroll() {
         Column({ space: 18 }) {
-        AppStatusCard({ icon: $r('sys.symbol.speaker_wave_2'), message: this.message,
-          tone: this.message.includes('没有') || this.message.includes('不能') ? StatusTone.Error :
+        AppStatusCard({ icon: this.message.includes('正在') ? $r('sys.symbol.clock') : $r('sys.symbol.speaker_wave_2'),
+          message: this.message,
+          tone: this.message.includes('正在') ? StatusTone.Warm :
+            this.message.includes('没有') || this.message.includes('不能') ? StatusTone.Error :
             this.message.includes('已保存') ? StatusTone.Success : StatusTone.Info })
         ForEach(this.voices, (id: number) => {
           AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'),

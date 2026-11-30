@@ -13,7 +13,8 @@ export class Voice {
   stop(): void {
     this.ticket++;
     this.done = undefined;
-    this.engine?.stop();
+    try { this.engine?.stop(); }
+    catch { /* A failed stop must not trap the user on the current page. */ }
   }
 
   private async open(person: number): Promise<textToSpeech.TextToSpeechEngine> {

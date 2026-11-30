@@ -257,7 +257,8 @@ struct Lesson {
           }
           if (this.detail) {
             AppStatusCard({ icon: this.generating ? $r('sys.symbol.clock') : $r('sys.symbol.speaker_wave_2'), message: this.detail,
-              tone: this.detail.includes('没能') || this.detail.includes('不可用') ? StatusTone.Error : StatusTone.Info })
+              tone: this.generating ? StatusTone.Warm :
+                this.detail.includes('没能') || this.detail.includes('不可用') ? StatusTone.Error : StatusTone.Info })
           }
           AppActionButton({ icon: $r('sys.symbol.stop_circle'), label: '停止', onAction: () => { this.cancel(); this.detail = '已停止'; } })
           if (this.sample) {

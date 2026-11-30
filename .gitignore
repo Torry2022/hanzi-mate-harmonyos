@@ -1,6 +1,7 @@
 # 本地参考仓库、调研中间件和导出目录
 /tmp/
 /output/
+/.local/
 
 # Office、draw.io 和桌面系统产生的临时文件
 ~$*

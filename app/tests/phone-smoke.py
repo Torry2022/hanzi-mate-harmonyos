@@ -26,6 +26,8 @@ parser.add_argument("--paged-browse", action="store_true", help="with the saved 
 parser.add_argument("--answer-first-review", action="store_true", help="on a fresh test book, answer the saved word's first listening question")
 parser.add_argument("--physical-review-outcomes", action="store_true", help="on the authorised phone, check retry, reveal and skip with the public sample word")
 parser.add_argument("--physical-missing-question", action="store_true", help="on the authorised phone, keep an unchecked source word out of multiple-choice review")
+parser.add_argument("--physical-paged-browse", action="store_true", help="on the authorised phone, add disposable entries, check grouped browsing and remove them")
+parser.add_argument("--cleanup-paged-fixtures", metavar="SUFFIX", help="remove disposable grouped-browse entries after an interrupted authorised-phone check")
 parser.add_argument("--review-intervals", action="store_true", help="on the known synthetic test book only, check review outcomes and restart")
 parser.add_argument("--notice-practice", action="store_true", help="recognize a saved word in a different authored notice, leave before answering and hear the answer on request")
 args = parser.parse_args()
@@ -34,7 +36,7 @@ if args.ocr and args.no_ocr:
 if args.mate_ocr_only and any(v for k, v in vars(args).items() if k not in ("target","mate_ocr_only")):
     parser.error("Do not combine the physical phone check with emulator scenarios.")
 if args.physical_phone:
-    allowed = {"target", "physical_phone", "ocr", "selected_meaning", "sound", "explain", "answer_first_review", "physical_review_outcomes", "physical_missing_question"}
+    allowed = {"target", "physical_phone", "ocr", "selected_meaning", "sound", "explain", "answer_first_review", "physical_review_outcomes", "physical_missing_question", "physical_paged_browse", "cleanup_paged_fixtures"}
     if any(v for k, v in vars(args).items() if k not in allowed):
         parser.error("Physical phone mode permits only public sample, sound, generation and review checks.")
 if not args.mate_ocr_only and not args.physical_phone and not re.fullmatch(r"127\.0\.0\.1:\d+", args.target):
@@ -86,6 +88,16 @@ def tap_after_scroll(label):
             shell("uitest", "uiInput", "swipe", "630", "2300", "630", "900", "300")
             time.sleep(.3)
     tap(label)
+
+
+def find_after_scroll(label):
+    for _ in range(5):
+        try:
+            return find(label)
+        except AssertionError:
+            shell("uitest", "uiInput", "swipe", "630", "2300", "630", "900", "300")
+            time.sleep(.3)
+    return find(label)
 
 
 def tap_picker_word(word):
@@ -611,3 +623,58 @@ if args.paged_browse:
     find("温宁")
     tap("首页")
     print("PASS: opened a word from the second group and returned to the same group", flush=True)
+if args.physical_paged_browse or args.cleanup_paged_fixtures:
+    suffix = args.cleanup_paged_fixtures or str(int(time.time()))[-6:]
+    created = ["临时甲" + suffix, "临时乙" + suffix, "临时丙" + suffix, "临时丁" + suffix]
+
+    def remove_created(term):
+        go_home()
+        tap("字词本")
+        tap("浏览字词")
+        for _ in range(32):
+            try:
+                tap_after_scroll(term)
+                break
+            except AssertionError:
+                next_group = find_after_scroll("下一组")
+                assert next_group["enabled"] in (True, "true"), "temporary entry missing during cleanup: " + term
+                tap_after_scroll("下一组")
+        else:
+            raise AssertionError("temporary entry missing during cleanup: " + term)
+        tap("管理这条")
+        tap("删除这条")
+        find("要删除" + term + "吗？删除后不能恢复。")
+        tap("确认删除")
+        find("已删除。")
+
+    saved = created.copy() if args.cleanup_paged_fixtures else []
+    try:
+        if args.physical_paged_browse:
+            go_home()
+            tap("字词本")
+            for term in created:
+                tap("添加字词或姓名")
+                shell("uitest", "uiInput", "inputText", *center("bookWord"), term)
+                tap("核对写法")
+                find(term)
+                tap("确认保存")
+                find("已保存：" + term)
+                saved.append(term)
+            tap("浏览字词")
+            first = find(re.compile(r"第 1 组，共 \d+ 组"))["text"]
+            groups = int(re.search(r"共 (\d+) 组", first).group(1))
+            assert groups >= 2
+            for group in range(2, groups + 1):
+                tap_after_scroll("下一组")
+                find("第 " + str(group) + " 组，共 " + str(groups) + " 组")
+            tap_after_scroll(created[-1])
+            find("再听一次")
+            tap("返回")
+            find_after_scroll(created[-1])
+            assert find_after_scroll("上一组")["enabled"] in (True, "true")
+            print("PASS: grouped wordbook showed position, opened the last group and returned to it", flush=True)
+    finally:
+        for term in reversed(saved):
+            remove_created(term)
+        go_home()
+        find("读生活文字")

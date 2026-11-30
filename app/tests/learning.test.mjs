@@ -58,7 +58,8 @@ test('authored glossary includes the selected instruction across document pairs'
   }
 });
 
-test('authored glossary also covers packaging, laundry and parcel text', () => {
+test('authored glossary covers common written terms across sample materials', () => {
+  assert.deepEqual(meaningsInNotice('失物架上有一副眼镜，请到值班室认领。').map(w => w.text), ['认领', '失物架']);
   assert.deepEqual(meaningsInNotice('这瓶鲜奶开封后请冷藏，2天内饮用完。').map(w => w.text), ['冷藏', '开封', '饮用']);
   assert.deepEqual(meaningsInNotice('深色衣物和浅色衣物分开洗涤，不可漂白。').map(w => w.text),
     ['洗涤', '不可漂白']);

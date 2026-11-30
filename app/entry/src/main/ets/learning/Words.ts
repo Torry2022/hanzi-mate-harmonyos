@@ -33,6 +33,7 @@ interface NoticeTerm { text: string; meaning: string }
 // A term can help explain a notice without becoming a lesson or a quiz.
 const noticeTerms: NoticeTerm[] = [
   { text: '失主', meaning: '丢了东西的人。' },
+  { text: '失物架', meaning: '专门放别人捡到的东西的架子。' },
   { text: '施工', meaning: '正在干工程活。' },
   { text: '开封', meaning: '把包装第一次打开。' },
   { text: '饮用', meaning: '喝。' },

@@ -233,7 +233,8 @@ struct Index {
             onAction: () => this.narrate(this.entryGuide()) })
           if (this.hint) {
             AppStatusCard({ icon: this.busy ? $r('sys.symbol.clock') : $r('sys.symbol.speaker_wave_2'), message: this.hint,
-              tone: this.hint.includes('不能') || this.hint.includes('没能') ? StatusTone.Error : StatusTone.Info })
+              tone: this.busy ? StatusTone.Warm :
+                this.hint.includes('不能') || this.hint.includes('没能') ? StatusTone.Error : StatusTone.Info })
           }
           }.width('100%').constraintSize({ minHeight: '100%', maxWidth: 440 })
             .padding({ left: 20, right: 20, top: 4, bottom: 28 })
@@ -305,7 +306,8 @@ struct Index {
         }
         if (this.hint) {
           AppStatusCard({ icon: this.busy ? $r('sys.symbol.clock') : $r('sys.symbol.speaker_wave_2'), message: this.hint,
-            tone: this.hint.includes('不能') || this.hint.includes('没能') || this.hint.includes('没认出') ? StatusTone.Error : StatusTone.Info })
+            tone: this.busy ? StatusTone.Warm : this.hint.includes('没认出') ? StatusTone.Warm :
+              this.hint.includes('不能') || this.hint.includes('没能') ? StatusTone.Error : StatusTone.Info })
         }
         }.width('100%').constraintSize({ minHeight: '100%', maxWidth: 440 })
           .padding({ left: 20, right: 20, top: 4, bottom: 28 })

@@ -1,5 +1,5 @@
 { "module": {
-  "name": "entry", "type": "entry", "mainElement": "EntryAbility", "deviceTypes": ["phone","tablet"],
+  "name": "entry", "type": "entry", "mainElement": "EntryAbility", "deviceTypes": ["phone"],
   "deliveryWithInstall": true, "installationFree": false, "pages": "$profile:main_pages",
   "requestPermissions": [{"name":"ohos.permission.MICROPHONE","reason":"$string:mic_reason","usedScene":{"abilities":["EntryAbility"],"when":"inuse"}}],
   "abilities": [{
