@@ -43,10 +43,14 @@ async function unpack(ctx: common.Context, ticket: number): Promise<string> {
 }
 
 async function generateNotice(path: string, text: string, ticket: number = nativeModel.ticket(false)): Promise<string> {
-  const glossary = meaningsInNotice(text).map(w => w.text + '：' + w.meaning).join('');
-  const system = '你在为一位不识字或识字不多、能听懂日常普通话的中老年人解释他选中的文字。用平时跟人说话的口吻，让他只听、不看屏幕也能明白。选的是一个词，就讲这个词是什么意思；选的是一句或一段话，就讲清整句话的意思，不必逐词解释。原文说了条件或例外，要讲清楚；原文没说的，不猜、不补。直接给出简短、适合朗读的解释。不要先复述任务或整段原文，不要加标题、序号或 Markdown 符号。应用会在前面说明这是解释，不要再用“这段话的意思是”开头。' +
-    (glossary ? '下面是原文中部分词的日常说法。解释整句时，把这些词讲成对应的日常说法，不要只把词义单独列一遍。可参考的词义：' + glossary : '');
-  try { return finalText(await taskpool.execute(infer, path, system, '我想听懂这段文字：『' + text + '』', ticket) as string); }
+  const terms = meaningsInNotice(text);
+  const glossary = terms.map(w => '“' + w.text + '”是“' + w.meaning + '”').join('；');
+  const system = '你在帮助一位不识字或识字不多、能听懂日常普通话的中老年人听懂他选中的文字。选中一个词时，讲这个词是什么意思；选中一句或一段时，讲清整段在说什么。保留原文的对象、地点、时间、条件、例外、每个数字和单位，不要把原文的一种动作换成另一种动作，原文没说的不要猜。用一两句连贯的日常话解释，不要把几个词义分别念出来。回答简短，适合直接朗读。只给解释，不加标题、序号、Markdown 符号或任务说明。';
+  const user = '原文：『' + text + '』' +
+    (glossary ? '\n已核对的日常说法：' + glossary + '。把这些说法自然放进整段解释，不要照着词义逐条念。' : '') +
+    '\n原文里的地点、时间、方向、对象、动作以及每个数字和单位都要说清，不能省略，也不能增加催促、评价或建议。' +
+    '只回答要读给用户听的解释，不要先复述原文，不要用“这段话的意思是”开头。';
+  try { return finalText(await taskpool.execute(infer, path, system, user, ticket) as string); }
   catch (e) {
     checkTicket(ticket);
     const message = (e as Error).message;

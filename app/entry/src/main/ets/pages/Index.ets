@@ -37,8 +37,8 @@ struct Index {
   private visible: boolean = true;
   private supportsOCR: boolean = canIUse('SystemCapability.AI.OCR.TextRecognition');
   private entryGuide(): string {
-    return this.supportsOCR ? '上面拍照，中间选手机里已有的照片，也可以试读一张示例告示。' :
-      '这台设备不能识别照片里的字。可以试读一张示例告示，或者回首页。';
+    return this.supportsOCR ? '上面拍照，中间选手机里已有的照片，也可以先试读一份示例文字。' :
+      '这台设备不能识别照片里的字。可以试读示例文字，或者回首页。';
   }
   aboutToAppear(): void {
     const p = this.getUIContext().getRouter().getParams() as ReaderParams;
@@ -226,7 +226,7 @@ struct Index {
             AppActionButton({ icon: $r('sys.symbol.camera'), label: '从图库读文字', available: !this.busy,
               onAction: () => this.choose() })
           }
-          AppActionButton({ icon: $r('sys.symbol.doc_text'), label: '试读一张告示',
+          AppActionButton({ icon: $r('sys.symbol.doc_text'), label: '试读示例文字',
             tone: this.supportsOCR ? ActionTone.Secondary : ActionTone.Primary, available: !this.busy,
             onAction: () => this.getUIContext().getRouter().pushUrl({ url: 'pages/Lesson' }) })
           AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '听操作说明',

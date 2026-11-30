@@ -58,6 +58,13 @@ test('authored glossary includes the selected instruction across document pairs'
   }
 });
 
+test('authored glossary also covers packaging, laundry and parcel text', () => {
+  assert.deepEqual(meaningsInNotice('这瓶鲜奶开封后请冷藏，2天内饮用完。').map(w => w.text), ['冷藏', '开封', '饮用']);
+  assert.deepEqual(meaningsInNotice('深色衣物和浅色衣物分开洗涤，不可漂白。').map(w => w.text),
+    ['洗涤', '不可漂白']);
+  assert.deepEqual(meaningsInNotice('取件码是1862，请在24小时内领取。').map(w => w.text), ['取件码', '领取']);
+});
+
 test('a selected written term can be explained without reading an unrelated term or inventing a meaning', () => {
   assert.equal(selectedMeaning('施工'), '正在干工程活。');
   assert.equal(selectedMeaning('行人'), '走路的人。');

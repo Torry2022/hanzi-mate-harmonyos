@@ -9,7 +9,7 @@ BUNDLE = "org.hanzimate.reader"
 parser = argparse.ArgumentParser()
 parser.add_argument("target", help="HDC loopback target, e.g. 127.0.0.1:15567")
 parser.add_argument("--explain", action="store_true", help="wait for real on-device generation on the owned sample")
-parser.add_argument("--cancel-explanation", action="store_true", help="interrupt real generation with original playback then explain a different notice")
+parser.add_argument("--cancel-explanation", action="store_true", help="interrupt real generation with original playback then explain a different sample")
 parser.add_argument("--ocr", action="store_true", help="hit two rows in the real two-column sample image")
 parser.add_argument("--mate-ocr-only", metavar="EXPECTED_MODEL", help="physical Mate: only read the bundled public notice, never the gallery or wordbook")
 parser.add_argument("--physical-phone", metavar="EXPECTED_MODEL", help="authorised phone: public samples, saved sample word and optional OCR, meaning, sound or generation checks")
@@ -100,6 +100,16 @@ def tap_picker_word(word):
         except AssertionError:
             break
     raise AssertionError("word not found in picker: " + word)
+
+
+def show_sample(title):
+    for _ in range(8):
+        try:
+            find("试读：" + title)
+            return
+        except AssertionError:
+            tap_after_scroll("换份示例")
+    raise AssertionError("sample not found: " + title)
 
 
 def go_home():
@@ -255,7 +265,7 @@ if args.sound:
     tap("首页")
 tap("读生活文字")
 if args.no_ocr:
-    find(re.compile(".*这台设备不能识别照片里的字。可以试读一张示例告示，或者回首页。"))
+    find(re.compile(".*这台设备不能识别照片里的字。可以试读示例文字，或者回首页。"))
     tap("听操作说明")
     for label in ("拍照读文字","从图库读文字"):
         try:
@@ -263,9 +273,9 @@ if args.no_ocr:
         except AssertionError:
             continue
         raise AssertionError("unsupported photo input offered: " + label)
-tap("试读一张告示")
+tap("试读示例文字")
 if args.no_ocr:
-    tap("在告示照片上选字")
+    tap("在示例照片上选字")
     find("noticePhoto")
     find(re.compile(".*这是示例照片。这台设备不能识别照片里的字。"))
     assert find("读几行")["enabled"] in (False,"false")
@@ -274,9 +284,9 @@ if args.no_ocr:
     find("读生活文字")
     print("PASS: unsupported capability explained; sample photo yields no selectable text and returns home", flush=True)
     tap("读生活文字")
-    tap("试读一张告示")
+    tap("试读示例文字")
 if args.ocr or args.mate_ocr_only:
-    tap("在告示照片上选字")
+    tap("在示例照片上选字")
     def photo_tap(px,py):
         a,b,c,d = map(int,re.findall(r"-?\d+",find("noticePhoto")["bounds"]))
         scale = min((c-a)/1200,(d-b)/640)
@@ -301,7 +311,7 @@ if args.ocr or args.mate_ocr_only:
         print("PASS: real OCR single line and same-column range, no gallery or wordbook access", flush=True)
         raise SystemExit(0)
     tap("读生活文字")
-    tap("试读一张告示")
+    tap("试读示例文字")
 def generation():
     tap("听解释")
     deadline = time.monotonic() + 100
@@ -331,10 +341,8 @@ if args.selected_meaning:
     find("施工，正在干工程活。")
     tap("返回原文")
     find("东门施工，行人请从西门绕行。")
-    tap("换份示例")
-    tap("换份示例")
-    find("试读：失物招领")
-    print("PASS: selected exactly 施工, requested its authored meaning, returned to the same notice without requesting whole-notice generation", flush=True)
+    show_sample("失物招领")
+    print("PASS: selected exactly 施工, requested its authored meaning, returned to the same sample without requesting whole-sample generation", flush=True)
 if args.cancel_explanation:
     tap("听解释")
     find(re.compile("正在解释。想先听原文.*"))
@@ -344,15 +352,13 @@ if args.cancel_explanation:
     assert not after.startswith(("这次没能解释整段", "这次等待时间较长", "上一段还没处理完")), \
         "replacement request did not return a final answer"
     print("PASS: after interrupting the first request, the new request returned an answer", flush=True)
-    tap("换份示例")
-    tap("换份示例")
+    show_sample("失物招领")
 if args.explain:
     first = generation()
     tap_after_scroll("换份示例")
     second = generation()
     assert all(not s.startswith(("这次没能解释整段", "这次等待时间较长", "上一段还没处理完")) for s in (first, second)), "a sample did not receive a generated explanation"
-    tap_after_scroll("换份示例")
-    tap_after_scroll("换份示例")
+    show_sample("失物招领")
 word = "钥匙" if args.source_word or args.physical_missing_question else "认领"
 tap("从原文选词")
 tap_picker_word(word)
@@ -439,12 +445,11 @@ if args.physical_missing_question:
 print("PASS: save sample word, restart ability/process, find and hear word request, enter and exit review")
 if args.notice_practice:
     tap("读生活文字")
-    tap("试读一张告示")
-    tap("换份示例")
-    tap("换份示例")
+    tap("试读示例文字")
+    show_sample("值班室告示")
     other = "失物架上有一副眼镜，请到值班室认领。"
     find(other)
-    find("这份告示里有字词本里的词。可以先听原文。需要时也能听解释、从原文选词，或认读其中学过的词。")
+    find("这份示例里有字词本里的词。可以先听原文。需要时也能听解释、从原文选词，或认读其中学过的词。")
     tap("认读学过的词")
     find("在示例里认词")
     find("看字选音")
@@ -477,7 +482,7 @@ if args.remove_test_word:
     term = "小区"
     def save_fresh():
         tap("读生活文字")
-        tap("试读一张告示")
+        tap("试读示例文字")
         tap("从原文选词")
         tap(term)
         tap("加入字词本")
@@ -581,16 +586,18 @@ if args.review_intervals:
     print("PASS: observed actions", touched, "; after restart none due, voluntary practice can open and exit", flush=True)
 if args.paged_browse:
     tap("读生活文字")
-    tap("试读一张告示")
+    tap("试读示例文字")
     for term in ("认领", "绕行"):
         if term == "绕行":
-            tap("换份示例")
-        tap("学词：" + term)
-        tap("加入字词本")
+            show_sample("道路施工")
+        tap("从原文选词")
+        tap_picker_word(term)
+        tap_after_scroll("加入字词本")
         try:
             find("已保存：" + term)
         except AssertionError:
             find("这个词已经在字词本里了。")
+        tap_after_scroll("返回原文")
     tap("首页")
     tap("字词本")
     tap("浏览字词")

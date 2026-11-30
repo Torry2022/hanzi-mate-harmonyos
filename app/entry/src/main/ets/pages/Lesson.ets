@@ -9,12 +9,19 @@ import { noticeQuestion, NoticeQuestion } from '../learning/NoticePractice';
 import { ActionTone, AppActionButton, AppCardLabel, AppHeader, AppStatusCard, StatusTone } from '../ui/AppComponents';
 
 interface SourceParams { source?: string; samplePhoto?: boolean; priorCues?: string[] }
-const sampleNotices: string[] = ['在小区门口捡到一串钥匙，请失主到门卫室认领。', '东门施工，行人请从西门绕行。',
-  '失物架上有一副眼镜，请到值班室认领。'];
+interface SampleText { title: string; text: string }
+const sampleTexts: SampleText[] = [
+  { title: '失物招领', text: '在小区门口捡到一串钥匙，请失主到门卫室认领。' },
+  { title: '道路施工', text: '东门施工，行人请从西门绕行。' },
+  { title: '值班室告示', text: '失物架上有一副眼镜，请到值班室认领。' },
+  { title: '食品包装', text: '这瓶鲜奶开封后请冷藏，并在2天内饮用完。' },
+  { title: '衣物洗护', text: '深色衣物和浅色衣物请分开洗涤，不可漂白。' },
+  { title: '快递取件', text: '包裹已放在东门快递柜，取件码是1862，请在24小时内领取。' }
+];
 @Entry
 @Component
 struct Lesson {
-  @State source: string = sampleNotices[0];
+  @State source: string = sampleTexts[0].text;
   @State sample: boolean = true;
   @State sampleIndex: number = 0;
   @State question: NoticeQuestion | undefined = undefined;
@@ -199,7 +206,7 @@ struct Lesson {
   build() {
     Column() {
       AppHeader({ title: this.choosing ? '从原文选词' :
-        (this.sample ? ['试读：失物招领','试读：道路施工','试读：值班室告示'][this.sampleIndex] : '听解释与学词'),
+        (this.sample ? '试读：' + sampleTexts[this.sampleIndex].title : '听解释与学词'),
         showHome: true,
         onBack: () => { if (this.choosing) this.leaveWords(); else this.getUIContext().getRouter().back(); },
         onHome: () => { this.cancel(); this.getUIContext().getRouter().back({ url: 'pages/Home' }); } })
@@ -249,17 +256,17 @@ struct Lesson {
           AppActionButton({ icon: $r('sys.symbol.stop_circle'), label: '停止', onAction: () => { this.cancel(); this.detail = '已停止'; } })
           if (this.sample) {
             if (this.sampleIndex === 0) {
-              AppActionButton({ icon: $r('sys.symbol.camera'), label: '在告示照片上选字', onAction: () => {
+              AppActionButton({ icon: $r('sys.symbol.camera'), label: '在示例照片上选字', onAction: () => {
                 this.cancel(); this.getUIContext().getRouter().pushUrl({ url: 'pages/Index', params: { demoPhoto: true } })
               } })
             }
             AppActionButton({ icon: $r('sys.symbol.arrow_right'), label: '换份示例', onAction: () => {
-              this.cancel(); this.sampleIndex = (this.sampleIndex + 1) % sampleNotices.length;
+              this.cancel(); this.sampleIndex = (this.sampleIndex + 1) % sampleTexts.length;
               this.studying = ''; this.detail = ''; this.explanation = '';
-              this.source = sampleNotices[this.sampleIndex]; this.matchQuestion();
+              this.source = sampleTexts[this.sampleIndex].text; this.matchQuestion();
               this.say(this.question ?
-                '这份告示里有字词本里的词。可以先听原文。需要时也能听解释、从原文选词，或认读其中学过的词。' :
-                '已换一份告示。点听原文就能听。');
+                '这份示例里有字词本里的词。可以先听原文。需要时也能听解释、从原文选词，或认读其中学过的词。' :
+                '已换一份示例文字。点听原文就能听。');
             } })
           }
         }

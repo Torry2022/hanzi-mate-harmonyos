@@ -34,6 +34,12 @@ interface NoticeTerm { text: string; meaning: string }
 const noticeTerms: NoticeTerm[] = [
   { text: '失主', meaning: '丢了东西的人。' },
   { text: '施工', meaning: '正在干工程活。' },
+  { text: '开封', meaning: '把包装第一次打开。' },
+  { text: '饮用', meaning: '喝。' },
+  { text: '洗涤', meaning: '把衣物洗干净。' },
+  { text: '不可漂白', meaning: '不能用漂白剂洗。' },
+  { text: '取件码', meaning: '取包裹时要用的一组数字。' },
+  { text: '领取', meaning: '去拿已经留好的东西。' },
   { text: '出示', meaning: '把东西拿出来，给对方看。' },
   { text: '恢复办理', meaning: '之前停了一阵，现在又能办了。' },
   { text: '暂停办理', meaning: '暂时不能办了。' }
