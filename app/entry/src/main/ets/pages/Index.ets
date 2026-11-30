@@ -10,6 +10,7 @@ import { Voice } from '../reading/Voice';
 import { noticeQuestion } from '../learning/NoticePractice';
 import { readBook } from '../learning/WordStore';
 import { lessons } from '../learning/Words';
+import { ActionTone, AppActionButton, AppHeader, AppStatusCard, StatusTone } from '../ui/AppComponents';
 interface ReaderParams { demoPhoto?: boolean }
 
 @Entry
@@ -211,54 +212,80 @@ struct Index {
   }
 
   build() {
-    Column({ space: 12 }) {
-      if (!this.photo) {
-        Text('读生活文字').fontSize(30)
-        if (this.supportsOCR) {
-          Button('拍照读文字').enabled(!this.busy).onClick(() => this.choose(true))
-          Button('从图库读文字').enabled(!this.busy).onClick(() => this.choose())
-        }
-        Button('试读一张告示').enabled(!this.busy).onClick(() => this.getUIContext().getRouter().pushUrl({ url: 'pages/Lesson' }))
-        Button('回首页').onClick(() => this.getUIContext().getRouter().back())
-        Button('听操作说明').onClick(() => this.narrate(this.entryGuide()))
-      } else {
-        Row({ space: 12 }) {
-          Button('返回首页').onClick(() => { this.reset(); this.getUIContext().getRouter().back({ url: 'pages/Home' }); })
+    if (!this.photo) {
+      Scroll() {
+        Column({ space: 18 }) {
+          AppHeader({ title: '读生活文字', showHome: true,
+            onBack: () => this.getUIContext().getRouter().back(),
+            onHome: () => this.getUIContext().getRouter().back({ url: 'pages/Home' }) })
           if (this.supportsOCR) {
-            Button('换张照片').enabled(!this.busy).onClick(() => this.choose())
+            AppActionButton({ icon: $r('sys.symbol.camera'), label: '拍照读文字', tone: ActionTone.Primary,
+              available: !this.busy, onAction: () => this.choose(true) })
+            AppActionButton({ icon: $r('sys.symbol.camera'), label: '从图库读文字', available: !this.busy,
+              onAction: () => this.choose() })
           }
+          AppActionButton({ icon: $r('sys.symbol.doc_text'), label: '试读一张告示',
+            tone: this.supportsOCR ? ActionTone.Secondary : ActionTone.Primary, available: !this.busy,
+            onAction: () => this.getUIContext().getRouter().pushUrl({ url: 'pages/Lesson' }) })
+          AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '听操作说明',
+            onAction: () => this.narrate(this.entryGuide()) })
+          if (this.hint) {
+            AppStatusCard({ icon: this.busy ? $r('sys.symbol.clock') : $r('sys.symbol.speaker_wave_2'), message: this.hint,
+              tone: this.hint.includes('不能') || this.hint.includes('没能') ? StatusTone.Error : StatusTone.Info })
+          }
+        }.width('100%').constraintSize({ minHeight: '100%', maxWidth: 440 })
+          .padding({ left: 20, right: 20, top: 20, bottom: 28 })
+      }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
+    } else {
+      Column({ space: 12 }) {
+        AppHeader({ title: '选择想听的文字', showHome: true,
+          onBack: () => { this.reset(); this.narrate(this.entryGuide()); },
+          onHome: () => { this.reset(); this.getUIContext().getRouter().back({ url: 'pages/Home' }); } })
+        if (this.supportsOCR) {
+          AppActionButton({ icon: $r('sys.symbol.camera'), label: '换张照片', available: !this.busy,
+            onAction: () => this.choose() })
         }
         Stack({ alignContent: Alignment.TopStart }) {
           Image(this.photo).width('100%').height('100%').objectFit(ImageFit.Contain)
           ForEach(this.lines, (l: LineBox, i: number) => {
             Rect().width(l.w * this.view().scale).height(l.h * this.view().scale)
-              .fill(this.chosen.includes(i) ? '#5545B997' : '#00000000')
-              .stroke(this.chosen.includes(i) ? '#005942' : '#8C626262')
+              .fill(this.chosen.includes(i) ? $r('app.color.selection_fill') : Color.Transparent)
+              .stroke(this.chosen.includes(i) ? $r('app.color.primary') : $r('app.color.ocr_border'))
               .strokeWidth(this.chosen.includes(i) ? 3 : 1)
               .position({ x: this.view().x + l.x * this.view().scale, y: this.view().y + l.y * this.view().scale })
               .hitTestBehavior(HitTestMode.None)
           }, (l: LineBox, i: number) => String(this.revision) + ':' + i)
-        }.id('noticePhoto').width('100%').layoutWeight(1).clip(true)
+        }.id('noticePhoto').width('100%').layoutWeight(1).clip(true).borderRadius(16)
+        .backgroundColor($r('app.color.surface_card')).border({ width: 1, color: $r('app.color.hairline') })
         .onAreaChange((_, area) => { this.widthVp = Number(area.width); this.heightVp = Number(area.height); })
         .gesture(TapGesture().onAction(e => {
           if (e.fingerList.length) this.tap(e.fingerList[0].localX, e.fingerList[0].localY);
         }))
-        Row({ space: 8 }) {
-          Button(this.pickingRange ? '取消选段' : '读几行').enabled(!this.busy && !this.choosingPractice && this.lines.length > 0)
-            .onClick(() => this.range())
-          Button(this.silentSelection ? '听原文' : '重听').enabled(!this.busy && !this.pickingRange && !this.choosingPractice && this.chosen.length > 0).onClick(() => this.play())
-          Button('停止').onClick(() => { this.voice.stop(); this.hint = '已停止'; })
-        }
+        Grid() {
+          GridItem() { AppActionButton({ icon: $r('sys.symbol.list_bullet'), label: this.pickingRange ? '取消选段' : '读几行',
+            available: !this.busy && !this.choosingPractice && this.lines.length > 0, onAction: () => this.range() }) }
+          GridItem() { AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: this.silentSelection ? '听原文' : '重听',
+            available: !this.busy && !this.pickingRange && !this.choosingPractice && this.chosen.length > 0,
+            onAction: () => this.play() }) }
+          GridItem() { AppActionButton({ icon: $r('sys.symbol.xmark'), label: '停止',
+            onAction: () => { this.voice.stop(); this.hint = '已停止'; } }) }
+        }.columnsTemplate('1fr 1fr 1fr').columnsGap(8).width('100%')
         if (this.canPractice && !this.busy && !this.pickingRange) {
-          Button(this.choosingPractice ? '取消认词' : '自己认词').onClick(() => {
+          AppActionButton({ icon: $r('sys.symbol.checkmark_circle'), label: this.choosingPractice ? '取消认词' : '自己认词',
+            onAction: () => {
             this.choosingPractice = !this.choosingPractice;
             this.narrate(this.choosingPractice ? '点想认的那一行。这次先不读给你听。' : '点想听的那一行。');
-          })
+          } })
         }
         if (!this.busy && !this.pickingRange && !this.choosingPractice && this.chosen.length > 0) {
-          Text(this.chosen.map((i: number) => this.lines[i].text).join('')).id('selectedOriginal')
-            .fontSize(18).maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })
-          Button('听解释或学词').onClick(() => {
+          Column({ space: 8 }) {
+            Text('选中的原文').fontSize(17).fontColor($r('app.color.muted'))
+            Text(this.chosen.map((i: number) => this.lines[i].text).join('')).id('selectedOriginal')
+              .fontSize(20).fontColor($r('app.color.ink')).maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })
+          }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.surface_card'))
+            .border({ width: 1, color: $r('app.color.hairline') })
+          AppActionButton({ icon: $r('sys.symbol.arrow_right'), label: '听解释或学词', tone: ActionTone.Primary,
+            onAction: () => {
             this.voice.stop();
             const source = this.chosen.map((i: number) => this.lines[i].text).join('');
             const priorCues = Array.from(this.cuedWords);
@@ -266,10 +293,14 @@ struct Index {
             this.getUIContext().getRouter().pushUrl({ url: 'pages/Lesson', params: {
               source: source, samplePhoto: this.samplePhoto, priorCues: priorCues
             } })
-          })
+          } })
         }
-      }
-      Text(this.hint).fontSize(18).maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })
-    }.width('100%').height('100%').padding(16).justifyContent(FlexAlign.Center)
+        if (this.hint) {
+          AppStatusCard({ icon: this.busy ? $r('sys.symbol.clock') : $r('sys.symbol.speaker_wave_2'), message: this.hint,
+            tone: this.hint.includes('不能') || this.hint.includes('没能') || this.hint.includes('没认出') ? StatusTone.Error : StatusTone.Info })
+        }
+      }.width('100%').height('100%').padding({ left: 16, right: 16, top: 16, bottom: 20 })
+        .backgroundColor($r('app.color.canvas'))
+    }
   }
 }

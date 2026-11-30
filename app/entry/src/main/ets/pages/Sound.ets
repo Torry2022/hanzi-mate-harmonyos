@@ -1,5 +1,6 @@
 import { chosenVoice, defaultVoice, deviceVoices, saveVoice } from '../reading/VoiceChoice';
 import { Voice } from '../reading/Voice';
+import { ActionTone, AppActionButton, AppHeader, AppStatusCard, StatusTone } from '../ui/AppComponents';
 
 @Entry
 @Component
@@ -45,17 +46,23 @@ struct Sound {
   }
   build() {
     Scroll() {
-      Column({ space: 16 }) {
-        Text('朗读声音').fontSize(26)
-        Text(this.message).fontSize(20)
+      Column({ space: 18 }) {
+        AppHeader({ title: '朗读声音', showHome: true,
+          onBack: () => { this.voice.close(); this.getUIContext().getRouter().back(); },
+          onHome: () => { this.voice.close(); this.getUIContext().getRouter().back({ url: 'pages/Home' }); } })
+        AppStatusCard({ icon: $r('sys.symbol.speaker_wave_2'), message: this.message,
+          tone: this.message.includes('没有') || this.message.includes('不能') ? StatusTone.Error :
+            this.message.includes('已保存') ? StatusTone.Success : StatusTone.Info })
         ForEach(this.voices, (id: number) => {
-          Button('试听：' + this.label(id) + (id === this.current ? '（当前）' : '')).enabled(!this.saving).onClick(() => this.preview(id))
+          AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'),
+            label: '试听：' + this.label(id) + (id === this.current ? '（当前）' : ''),
+            available: !this.saving, onAction: () => this.preview(id) })
         }, (id: number) => String(id))
         if (this.heard >= 0 && this.heard !== this.current) {
-          Button('用这个声音').enabled(!this.saving).onClick(() => this.choose())
+          AppActionButton({ icon: $r('sys.symbol.checkmark_circle'), label: '用这个声音',
+            tone: ActionTone.Primary, available: !this.saving, onAction: () => this.choose() })
         }
-        Button('回首页').onClick(() => { this.voice.close(); this.getUIContext().getRouter().back(); })
-      }.width('100%').constraintSize({ maxWidth: 440 }).padding(20)
-    }.width('100%').height('100%')
+      }.width('100%').constraintSize({ minHeight: '100%', maxWidth: 440 }).padding({ left: 20, right: 20, top: 20, bottom: 28 })
+    }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
   }
 }

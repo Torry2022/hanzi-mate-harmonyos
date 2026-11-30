@@ -1,1 +1,22 @@
-{"color":[{"name":"launch","value":"#FFFFFF"}]}
+{"color":[
+  {"name":"launch","value":"#F6F2E8"},
+  {"name":"canvas","value":"#F6F2E8"},
+  {"name":"surface_card","value":"#FFFCF5"},
+  {"name":"primary","value":"#235B55"},
+  {"name":"primary_pressed","value":"#184640"},
+  {"name":"primary_soft","value":"#DCEBE6"},
+  {"name":"accent","value":"#B65D35"},
+  {"name":"accent_soft","value":"#F2E2D8"},
+  {"name":"selection_fill","value":"#4D235B55"},
+  {"name":"ocr_border","value":"#8068746F"},
+  {"name":"ink","value":"#1E2825"},
+  {"name":"body","value":"#4D5A55"},
+  {"name":"muted","value":"#68746F"},
+  {"name":"hairline","value":"#D8D2C4"},
+  {"name":"success","value":"#2D6E4F"},
+  {"name":"success_soft","value":"#DDECE2"},
+  {"name":"error","value":"#A64236"},
+  {"name":"error_soft","value":"#F2DDD9"},
+  {"name":"on_primary","value":"#FFFFFF"},
+  {"name":"disabled_surface","value":"#E7E2D8"}
+]}

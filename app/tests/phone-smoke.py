@@ -90,7 +90,7 @@ shell("aa", "start", "-b", BUNDLE, "-a", "EntryAbility")
 if args.deny_microphone:
     perm = shell("atm", "dump", "-t", "-b", BUNDLE)
     assert re.search(r'"permissionName"\s*:\s*"ohos.permission.MICROPHONE"\s*,\s*"grantStatus"\s*:\s*-1', perm), "refusing to change an existing microphone grant"
-    tap("我的字词本")
+    tap("字词本")
     tap("语音查找")
     path = "/data/local/tmp/hanzi-mate-microphone-dialog.json"
     for _ in range(5):
@@ -113,7 +113,7 @@ if args.deny_microphone:
     print("PASS: declined microphone, kept the book and reached browse without typing", flush=True)
 pair = [("温宁", "楼上邻居"), ("温凝", "合唱队友")]
 if args.family_names:
-    tap("我的字词本")
+    tap("字词本")
     for name, note in pair:
         tap("添加字词或姓名")
         shell("uitest", "uiInput", "inputText", *center("bookWord"), name)
@@ -134,7 +134,7 @@ if args.family_names:
 if args.family_names or args.browse_family_fixtures:
     shell("aa", "force-stop", BUNDLE)
     shell("aa", "start", "-b", BUNDLE, "-a", "EntryAbility")
-    tap("我的字词本")
+    tap("字词本")
     tap("浏览字词")
     for name, note in pair:
         while True:
@@ -151,7 +151,7 @@ if args.family_names or args.browse_family_fixtures:
     find("读生活文字")
     print("PASS: two spellings and notes survived restart; each detail returns to its own group", flush=True)
 if args.manage_book:
-    tap("我的字词本")
+    tap("字词本")
     tap("浏览字词")
     tap("楼上邻居")
     find("温宁，楼上邻居")
@@ -209,7 +209,7 @@ if args.sound:
             tap("用这个声音")
             find(original + "（当前）")
             print("Sound: a second voice persisted across restart; original restored", flush=True)
-    tap("回首页")
+    tap("首页")
 tap("读生活文字")
 if args.no_ocr:
     find(re.compile(".*这台设备不能识别照片里的字。可以试读一张示例告示，或者回首页。"))
@@ -227,7 +227,7 @@ if args.no_ocr:
     find(re.compile(".*这是示例照片。这台设备不能识别照片里的字。"))
     assert find("读几行")["enabled"] in (False,"false")
     assert find("重听")["enabled"] in (False,"false")
-    tap("返回首页")
+    tap("首页")
     find("读生活文字")
     print("PASS: unsupported capability explained; sample photo yields no selectable text and returns home", flush=True)
     tap("读生活文字")
@@ -252,7 +252,7 @@ if args.ocr or args.mate_ocr_only:
     assert "钥匙" in original and "认领" in original and "周六" not in original, original
     assert original.index("钥匙") < original.index("认领"), original
     print("Sample OCR:", original, flush=True)
-    tap("返回首页")
+    tap("首页")
     if args.mate_ocr_only:
         find("读生活文字")
         print("PASS: real OCR single line and same-column range, no gallery or wordbook access", flush=True)
@@ -312,7 +312,7 @@ tap("加入字词本")
 find(re.compile(r"(?:已保存：|已加入复习：)" + re.escape(word) + r"|这个词已经在字词本里了。"))
 shell("aa", "force-stop", BUNDLE)
 shell("aa", "start", "-b", BUNDLE, "-a", "EntryAbility")
-tap("我的字词本")
+tap("字词本")
 tap("浏览字词")
 tap(word)
 find(word)
@@ -321,7 +321,7 @@ if args.manage_book and not args.source_word:
     find("认领。把自己丢的东西领回来。比如：有人捡到一把雨伞，请失主到服务台认领。")
     print("PASS: cancelled correction, backed out of deletion, reopened a saved lesson and requested its meaning", flush=True)
 tap("回首页")
-tap("复习字词")
+tap("练一练")
 try:
     find("确认选择")
 except AssertionError:
@@ -385,7 +385,7 @@ if args.remove_test_word:
         tap("返回原文")
         tap("回首页")
     def remove_fresh():
-        tap("我的字词本")
+        tap("字词本")
         tap("浏览字词")
         for _ in range(16):
             try:
@@ -403,7 +403,7 @@ if args.remove_test_word:
         tap("回首页")
     for attempt in range(2):
         save_fresh()
-        tap("复习字词")
+        tap("练一练")
         find("听音选字")
         choice = re.compile(r"[123]\s+" + term)
         find(choice)
@@ -415,12 +415,12 @@ if args.remove_test_word:
         remove_fresh()
         shell("aa","force-stop",BUNDLE)
         shell("aa","start","-b",BUNDLE,"-a","EntryAbility")
-        tap("复习字词")
+        tap("练一练")
         find("今天没有到时间要复习的词。想练的话，也可以现在练。")
         tap("回首页")
     print("PASS: newly added test word answered, removed, absent from due queue, re-added with a fresh first question and removed again", flush=True)
 if args.review_intervals:
-    tap("复习字词")
+    tap("练一练")
     known = {"认领": {"领取","认领","招领"}, "绕行": {"通行","绕行","行人"},
              "钥匙": {"钥匙","出口","服务台"}}
     def choices():
@@ -447,7 +447,7 @@ if args.review_intervals:
                 # Selecting without confirming, then leaving, keeps this same question due.
                 tap(wrong)
                 tap("回首页")
-                tap("复习字词")
+                tap("练一练")
                 assert {s.split(maxsplit=1)[1] for s in choices()} == known[term]
                 tap(re.compile(r"[123]\s+" + re.escape(wrong.split(maxsplit=1)[1])))
                 tap("确认选择")
@@ -471,7 +471,7 @@ if args.review_intervals:
         raise AssertionError("the due queue did not finish")
     shell("aa","force-stop",BUNDLE)
     shell("aa","start","-b",BUNDLE,"-a","EntryAbility")
-    tap("复习字词")
+    tap("练一练")
     find("今天没有到时间要复习的词。想练的话，也可以现在练。")
     tap("现在再练")
     find("确认选择")
@@ -491,7 +491,7 @@ if args.paged_browse:
         except AssertionError:
             find("这个词已经在字词本里了。")
     tap("回首页")
-    tap("我的字词本")
+    tap("字词本")
     tap("浏览字词")
     tap("下一组")
     tap("绕行")
