@@ -23,6 +23,7 @@ struct Book {
   @State group: number = 0;
   @State focused: Word | undefined = undefined;
   @State original: Word | undefined = undefined;
+  @State managing: boolean = false;
   private voice: Voice = new Voice();
   private lookup: SpokenLookup = new SpokenLookup();
   private ctx(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
@@ -45,22 +46,28 @@ struct Book {
   private stopLookup(): void { this.voice.stop(); this.lookup.close(); this.listening = false; }
   private entries(): Word[] { return this.browsing ? this.rows : this.hits; }
   private page(): Word[] { return this.entries().slice(this.group * 4, this.group * 4 + 4); }
+  private groupSummary(): string {
+    return '第 ' + String(this.group + 1) + ' 组，共 ' + String(Math.ceil(this.entries().length / 4)) + ' 组';
+  }
   private say(s: string): void { this.message = s; this.voice.say(s, () => {}); }
   private readGroup(): void {
     if (!this.page().length) return;
+    const position = this.entries().length > 4 ? this.groupSummary() + '。' : '';
     if (!this.browsing && this.hits.every(w => w.note === this.hits[0].note)) {
       const clue = this.hits[0].note;
-      this.say(clue ? '有几条都对得上，备注都是' + clue + '。只凭这条备注不能确定是哪一个。' :
-        '有几条都对得上，本里没留能区分的备注。只凭读音不能确定是哪一个。');
+      this.say(position + (clue ? '有几条都对得上，备注都是' + clue + '。只凭这条备注不能确定是哪一个。' :
+        '有几条都对得上，本里没留能区分的备注。只凭读音不能确定是哪一个。'));
       return;
     }
     const parts = this.page().map((w, i) => String(i + 1) + '，' + (this.browsing ? this.describe(w) : (w.note || '没有备注')));
-    this.say((this.browsing ? '' : '有几条都对得上。听到要找的那条，点对应的数字。') + parts.join('。') + '。');
+    this.say(position + (this.browsing ? '' : '有几条都对得上。听到要找的那条，点对应的数字。') + parts.join('。') + '。');
   }
   private describe(w: Word): string { return w.text + (w.note ? '，' + w.note : ''); }
-  private openWord(w: Word): void { this.focused = w; this.deleting = false; this.say(this.describe(w)); }
+  private openWord(w: Word): void {
+    this.focused = w; this.managing = false; this.deleting = false; this.say(this.describe(w));
+  }
   private leaveDetail(): void {
-    this.focused = undefined; this.deleting = false; this.voice.stop(); this.message = '';
+    this.focused = undefined; this.managing = false; this.deleting = false; this.voice.stop(); this.message = '';
     if (this.browsing || this.hits.length > 1) this.readGroup(); else this.hits = [];
   }
   private startBrowse(): void {
@@ -90,7 +97,8 @@ struct Book {
     this.focused = undefined; this.editing = true; this.message = '';
   }
   private resetDraft(): void {
-    this.editing = false; this.checking = false; this.original = undefined; this.draft = ''; this.note = ''; this.message = '';
+    this.editing = false; this.checking = false; this.managing = false;
+    this.original = undefined; this.draft = ''; this.note = ''; this.message = '';
   }
   private cancelDraft(): void {
     const original = this.original; this.resetDraft();
@@ -99,6 +107,7 @@ struct Book {
   onBackPress(): boolean {
     if (this.busy) return true;
     if (this.deleting) { this.deleting = false; this.say('保留这条。'); return true; }
+    if (this.managing) { this.managing = false; this.message = ''; return true; }
     if (this.focused) { this.leaveDetail(); return true; }
     if (this.checking) { this.checking = false; this.message = ''; return true; }
     if (this.editing) { this.cancelDraft(); return true; }
@@ -179,7 +188,7 @@ struct Book {
               available: !this.busy, onAction: () => this.change(true) })
             AppActionButton({ icon: $r('sys.symbol.chevron_left'), label: '保留', available: !this.busy,
               onAction: () => { this.deleting = false; this.say('保留这条。'); } })
-          } else {
+          } else if (this.managing) {
             AppActionButton({ icon: $r('sys.symbol.square_and_pencil'), label: '修改写法或备注', onAction: () => this.correct() })
             AppActionButton({ icon: $r('sys.symbol.trash'), label: '删除这条', onAction: () => {
               if (this.focused) {
@@ -187,6 +196,13 @@ struct Book {
                 this.say('要删除' + this.describe(this.focused) + '吗？' +
                   (this.focused.learnedFromText ? '这条的练习记录也会删除。' : '删除后不能恢复。'));
               }
+            } })
+            AppActionButton({ icon: $r('sys.symbol.chevron_left'), label: '返回听读', onAction: () => {
+              this.managing = false; this.message = '';
+            } })
+          } else {
+            AppActionButton({ icon: $r('sys.symbol.square_and_pencil'), label: '管理这条', onAction: () => {
+              this.voice.stop(); this.managing = true; this.message = '';
             } })
           }
         } else if (this.checking) {
@@ -238,6 +254,9 @@ struct Book {
           if (!this.rows.length) {
             AppStatusCard({ icon: $r('sys.symbol.book'),
               message: '本里还没有字词。读完一段文字后可以留下想认的词，也可以请家人在这里添加姓名。', tone: StatusTone.Info })
+          }
+          if (this.page().length && this.entries().length > 4) {
+            AppStatusCard({ icon: $r('sys.symbol.list_bullet'), message: this.groupSummary(), tone: StatusTone.Info })
           }
           ForEach(this.page(), (w: Word, i: number) => {
             Button({ type: ButtonType.Normal }) {

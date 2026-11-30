@@ -38,6 +38,7 @@ struct Lesson {
   @State group: number = 0;
   @State first: number = -1;
   @State last: number = -1;
+  @State saved: boolean = false;
   private request: number = 0;
   private voice: Voice = new Voice();
   aboutToAppear(): void {
@@ -111,17 +112,18 @@ struct Lesson {
     const tokens = sourceWords(this.source, nativeReader.wordSpans(this.source));
     this.candidates = preferWholeTerms(tokens, meaningsInNotice(this.source).map(w => w.text));
     if (!this.candidates.length) { this.say('这段里没有可单独保存的汉字。'); return; }
-    this.choosing = true; this.group = 0; this.first = -1; this.last = -1; this.studying = '';
+    this.choosing = true; this.group = 0; this.first = -1; this.last = -1; this.studying = ''; this.saved = false;
     this.say('点一个词听读音。有词义的，还可以点“听这个词的意思”。想留下就点“加入字词本”。');
   }
   private preview(first: number, last: number): void {
     this.cued.add(this.source);
     this.first = first; this.last = last;
     this.studying = this.source.slice(this.candidates[first].start, this.candidates[last].end);
+    this.saved = false;
     this.say(this.studying);
   }
   private leaveWords(): void {
-    this.cancel(); this.choosing = false; this.studying = ''; this.detail = '';
+    this.cancel(); this.choosing = false; this.studying = ''; this.detail = ''; this.saved = false;
   }
   onBackPress(): boolean {
     if (!this.choosing) return false;
@@ -136,9 +138,11 @@ struct Lesson {
       const rows = readBook(ctx);
       const result = saveLearnedWord(rows, this.studying, Date.now());
       if (result === 'already') {
+        this.saved = true;
         this.say('这个词已经在字词本里了。'); return;
       }
       await writeBook(ctx, rows);
+      this.saved = true;
       this.matchQuestion();
       this.say((result === 'enrolled' ? '已加入复习：' : '已保存：') + this.studying);
     } catch { this.say('没有保存成功，请重试。'); }
@@ -171,10 +175,10 @@ struct Lesson {
       Grid() {
         GridItem() { AppActionButton({ icon: $r('sys.symbol.chevron_left'), label: '上一组',
           available: this.group > 0 && !this.saving,
-          onAction: () => { this.group--; this.studying = ''; this.first = -1; this.last = -1; this.say('上一组。'); } }) }
+          onAction: () => { this.group--; this.studying = ''; this.saved = false; this.first = -1; this.last = -1; this.say('上一组。'); } }) }
         GridItem() { AppActionButton({ icon: $r('sys.symbol.chevron_right'), label: '下一组',
           available: (this.group + 1) * 8 < this.candidates.length && !this.saving,
-          onAction: () => { this.group++; this.studying = ''; this.first = -1; this.last = -1; this.say('下一组。'); } }) }
+          onAction: () => { this.group++; this.studying = ''; this.saved = false; this.first = -1; this.last = -1; this.say('下一组。'); } }) }
       }.columnsTemplate('1fr 1fr').columnsGap(10).width('100%')
     }
     if (this.studying) {
@@ -192,8 +196,9 @@ struct Lesson {
         AppActionButton({ icon: $r('sys.symbol.arrow_right'), label: '连着下一个词读', available: !this.saving,
           onAction: () => { this.preview(this.first, this.last + 1); this.group = Math.floor(this.last / 8); } })
       }
-      AppActionButton({ icon: $r('sys.symbol.book'), label: '加入字词本', tone: ActionTone.Primary,
-        available: !this.saving, onAction: () => this.save() })
+      AppActionButton({ icon: this.saved ? $r('sys.symbol.checkmark_circle') : $r('sys.symbol.book'),
+        label: this.saved ? '已加入字词本' : '加入字词本', tone: this.saved ? ActionTone.Secondary : ActionTone.Primary,
+        available: !this.saving && !this.saved, onAction: () => this.save() })
     }
     if (this.detail) {
       AppStatusCard({ icon: $r('sys.symbol.speaker_wave_2'), message: this.detail,
@@ -225,14 +230,15 @@ struct Lesson {
             Text(this.studying).fontSize(34).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
           }.width('100%').padding(16).borderRadius(16).backgroundColor($r('app.color.accent_soft'))
             .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
-          AppActionButton({ icon: $r('sys.symbol.book'), label: '加入字词本', tone: ActionTone.Primary,
-            available: !this.saving, onAction: () => this.save() })
+          AppActionButton({ icon: this.saved ? $r('sys.symbol.checkmark_circle') : $r('sys.symbol.book'),
+            label: this.saved ? '已加入字词本' : '加入字词本', tone: this.saved ? ActionTone.Secondary : ActionTone.Primary,
+            available: !this.saving && !this.saved, onAction: () => this.save() })
           if (this.detail) {
             AppStatusCard({ icon: $r('sys.symbol.speaker_wave_2'), message: this.detail,
               tone: this.detail.includes('没能') || this.detail.includes('不可用') ? StatusTone.Error : StatusTone.Info })
           }
           AppActionButton({ icon: $r('sys.symbol.chevron_left'), label: '返回其他操作', available: !this.saving,
-            onAction: () => { this.cancel(); this.studying = ''; this.detail = ''; } })
+            onAction: () => { this.cancel(); this.studying = ''; this.detail = ''; this.saved = false; } })
         } else {
           if (this.explanation) {
             Column({ space: 8 }) {
@@ -262,7 +268,7 @@ struct Lesson {
             }
             AppActionButton({ icon: $r('sys.symbol.arrow_right'), label: '换份示例', onAction: () => {
               this.cancel(); this.sampleIndex = (this.sampleIndex + 1) % sampleTexts.length;
-              this.studying = ''; this.detail = ''; this.explanation = '';
+              this.studying = ''; this.detail = ''; this.explanation = ''; this.saved = false;
               this.source = sampleTexts[this.sampleIndex].text; this.matchQuestion();
               this.say(this.question ?
                 '这份示例里有字词本里的词。可以先听原文。需要时也能听解释、从原文选词，或认读其中学过的词。' :

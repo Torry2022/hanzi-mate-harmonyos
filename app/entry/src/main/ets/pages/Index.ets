@@ -240,10 +240,13 @@ struct Index {
         }.width('100%').layoutWeight(1)
       }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
     } else {
-      Column({ space: 12 }) {
+      Column() {
         AppHeader({ title: '选择想听的文字', showHome: true,
           onBack: () => { this.reset(); this.narrate(this.entryGuide()); },
           onHome: () => { this.reset(); this.getUIContext().getRouter().back({ url: 'pages/Home' }); } })
+          .padding({ left: 20, right: 20, top: 20, bottom: 12 })
+        Scroll() {
+        Column({ space: 12 }) {
         if (this.supportsOCR) {
           AppActionButton({ icon: $r('sys.symbol.camera'), label: '换张照片', available: !this.busy,
             onAction: () => this.choose() })
@@ -258,7 +261,7 @@ struct Index {
               .position({ x: this.view().x + l.x * this.view().scale, y: this.view().y + l.y * this.view().scale })
               .hitTestBehavior(HitTestMode.None)
           }, (l: LineBox, i: number) => String(this.revision) + ':' + i)
-        }.id('noticePhoto').width('100%').layoutWeight(1).clip(true).borderRadius(16)
+        }.id('noticePhoto').width('100%').height(340).clip(true).borderRadius(16)
         .backgroundColor($r('app.color.surface_card')).border({ width: 1, color: $r('app.color.hairline') })
         .onAreaChange((_, area) => { this.widthVp = Number(area.width); this.heightVp = Number(area.height); })
         .gesture(TapGesture().onAction(e => {
@@ -270,9 +273,9 @@ struct Index {
           GridItem() { AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: this.silentSelection ? '听原文' : '重听',
             available: !this.busy && !this.pickingRange && !this.choosingPractice && this.chosen.length > 0,
             onAction: () => this.play() }) }
-          GridItem() { AppActionButton({ icon: $r('sys.symbol.stop_circle'), label: '停止',
-            onAction: () => { this.voice.stop(); this.hint = '已停止'; } }) }
-        }.columnsTemplate('1fr 1fr 1fr').columnsGap(8).width('100%')
+        }.columnsTemplate('1fr 1fr').columnsGap(10).width('100%')
+        AppActionButton({ icon: $r('sys.symbol.stop_circle'), label: '停止',
+          onAction: () => { this.voice.stop(); this.hint = '已停止'; } })
         if (this.canPractice && !this.busy && !this.pickingRange) {
           AppActionButton({ icon: $r('sys.symbol.checkmark_circle'),
             label: this.choosingPractice ? '取消认读' : '认读学过的词',
@@ -304,8 +307,10 @@ struct Index {
           AppStatusCard({ icon: this.busy ? $r('sys.symbol.clock') : $r('sys.symbol.speaker_wave_2'), message: this.hint,
             tone: this.hint.includes('不能') || this.hint.includes('没能') || this.hint.includes('没认出') ? StatusTone.Error : StatusTone.Info })
         }
-      }.width('100%').height('100%').padding({ left: 16, right: 16, top: 16, bottom: 20 })
-        .backgroundColor($r('app.color.canvas'))
+        }.width('100%').constraintSize({ minHeight: '100%', maxWidth: 440 })
+          .padding({ left: 20, right: 20, top: 4, bottom: 28 })
+        }.width('100%').layoutWeight(1)
+      }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
     }
   }
 }

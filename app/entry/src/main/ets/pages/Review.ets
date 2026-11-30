@@ -27,6 +27,14 @@ struct Review {
   @State unready: number = 0;
   private voice: Voice = new Voice();
   private ctx(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
+  private nextPractice(row: Word, now: number): string {
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+    const days = Math.max(0, Math.round((reviewPlan(row).due - today.getTime()) / 86400000));
+    if (days === 0) return '今天还可以再练。';
+    if (days === 1) return '明天再练。';
+    return String(days) + '天后再练。';
+  }
   private question(): string {
     const w = this.item;
     if (this.notice) return w ? '看原文里画线的词。下面三个编号，点哪个就听哪个。选好后点确认，不想练就返回原文。' : '这个词现在不能练。可以返回原文。';
@@ -85,14 +93,15 @@ struct Review {
       if (!row?.learnedFromText) { this.feedback = '这个词现在不能练。'; return; }
       const correct = this.options[this.selected] === this.item.text;
       const q = this.notice;
-      recordPractice(row, this.mode, action, correct, this.retry, Date.now(), q ?
+      const now = Date.now();
+      recordPractice(row, this.mode, action, correct, this.retry, now, q ?
         { origin: q.origin, priorCue: q.priorCue, targetPreviewRequested: this.targetPreviewRequested } : undefined);
       await writeBook(this.ctx(), rows);
       if (!this.seen.includes(this.wordId)) this.seen.push(this.wordId);
       if (action === 'skip') { this.load(); return; }
       this.settled = true; this.wrong = action === 'answer' && !correct;
       this.feedback = this.wrong ? '这次没有选中。可以再试一次，也可以听答案。' :
-        (action === 'reveal' ? '这个词是' : '选对了。') + this.item.text + '。' + this.item.meaning;
+        (action === 'reveal' ? '这个词是' : '选对了。') + this.item.text + '。' + this.item.meaning + this.nextPractice(row, now);
       this.voice.say(this.feedback, () => {});
     } catch { this.feedback = '这次练习没有记下，请重试或回首页。'; }
     finally { this.saving = false; }

@@ -12,6 +12,20 @@ export function matches(words: Word[], heard: string): Word[] {
   return words.filter(w => w.text === clean || w.note === clean ||
     latin.transform(w.text).replace(/\s/g, '') === key);
 }
+
+function sessionLexicon(words: Word[]): string[] {
+  const lexicon: string[] = [];
+  for (let i = words.length - 1; i >= 0 && lexicon.length < 200; i--) {
+    const candidates: string[] = [words[i].text, words[i].note];
+    for (const candidate of candidates) {
+      const text = candidate.trim();
+      if (text.length >= 2 && text.length <= 20 && !lexicon.includes(text)) lexicon.push(text);
+      if (lexicon.length === 200) break;
+    }
+  }
+  return lexicon;
+}
+
 export class SpokenLookup {
   private version: number = 0;
   private engine?: speechRecognizer.SpeechRecognitionEngine;
@@ -47,7 +61,7 @@ export class SpokenLookup {
           e.startListening({ sessionId: 'book' + n,
             audioInfo: { audioType: 'pcm', sampleRate: 16000, soundChannel: 1, sampleBit: 16 },
             extraParams: { 'recognitionMode': 0, 'vadEnd': 1000,
-              'sessionGeneralLexicon': Array.from(new Set(words.map(w => w.text).filter(s => s.length >= 2 && s.length <= 20))).slice(-200) } });
+              'sessionGeneralLexicon': sessionLexicon(words) } });
         } catch {
           this.close(); error('当前不能语音查找，可以浏览字词。');
         }
