@@ -291,14 +291,21 @@ if args.ocr or args.mate_ocr_only:
 def generation():
     tap("听解释")
     deadline = time.monotonic() + 100
-    path = "/data/local/tmp/hanzi-mate-layout.json"
     while time.monotonic() < deadline:
-        shell("uitest", "dumpLayout", "-b", BUNDLE, "-p", path)
-        labels = [node.get("text","") for node in nodes(json.loads(shell("cat", path)))]
-        observed = next((s for s in labels if s.startswith(("这段话的意思是：","这次没能解释整段","这次等待时间较长","上一段还没处理完"))), "")
+        try:
+            observed = find("explanationResult")["text"]
+        except AssertionError:
+            observed = ''
         if observed:
             print("Sample response:", observed, flush=True)
             return observed
+        for failure in ("这次没能解释整段", "这次等待时间较长", "上一段还没处理完"):
+            try:
+                message = find(re.compile(re.escape(failure) + r".*"))["text"]
+                print("Sample response:", message, flush=True)
+                return message
+            except AssertionError:
+                pass
         time.sleep(.5)
     else:
         raise AssertionError("timed out waiting for local model")
@@ -320,17 +327,18 @@ if args.cancel_explanation:
     tap("听原文")
     tap("换份示例")
     after = generation()
-    assert after.startswith("这段话的意思是："), "replacement request did not return a final answer"
+    assert not after.startswith(("这次没能解释整段", "这次等待时间较长", "上一段还没处理完")), \
+        "replacement request did not return a final answer"
     print("PASS: after interrupting the first request, the new request returned an answer", flush=True)
     tap("换份示例")
     tap("换份示例")
 if args.explain:
     first = generation()
-    tap("换份示例")
+    tap_after_scroll("换份示例")
     second = generation()
-    assert all(s.startswith("这段话的意思是：") for s in (first, second)), "a sample did not receive a generated explanation"
-    tap("换份示例")
-    tap("换份示例")
+    assert all(not s.startswith(("这次没能解释整段", "这次等待时间较长", "上一段还没处理完")) for s in (first, second)), "a sample did not receive a generated explanation"
+    tap_after_scroll("换份示例")
+    tap_after_scroll("换份示例")
 word = "钥匙" if args.source_word or args.physical_missing_question else "认领"
 if args.source_word or args.physical_missing_question:
     tap("从原文选词")

@@ -22,6 +22,7 @@ struct Lesson {
   private cued: Set<string> = new Set();
   private priorCues: string[] = [];
   @State detail: string = '';
+  @State explanation: string = '';
   @State studying: string = '';
   @State saving: boolean = false;
   @State generating: boolean = false;
@@ -66,13 +67,14 @@ struct Lesson {
     this.cancel();
     this.cued.add(this.source);
     const id = this.request;
+    this.explanation = '';
     this.generating = true; this.say('正在解释。想先听原文，可以点“听原文”。');
     const timer = setTimeout(() => {
       if (id === this.request) { this.cancel(); this.say('这次等待时间较长，可以先听原文。'); }
     }, 90000);
     try {
       const s = await explainLocal(this.getUIContext().getHostContext() as common.UIAbilityContext, this.source);
-      if (id === this.request) this.say('这段话的意思是：' + s);
+      if (id === this.request) this.showExplanation(s);
     } catch (e) {
       if (id === this.request) {
         if ((e as Error).message === 'previous request busy') {
@@ -91,6 +93,11 @@ struct Lesson {
   private say(s: string): void {
     this.detail = s;
     this.voice.say(s, ok => { if (!ok) this.detail = s + '（语音暂不可用）'; });
+  }
+  private showExplanation(s: string): void {
+    this.detail = '';
+    this.explanation = s;
+    this.voice.say('解释。' + s, ok => { if (!ok) this.detail = '解释已经显示，语音暂不可用。'; });
   }
   private items(): LessonItem[] { return lessons.filter((w: LessonItem) => this.source.includes(w.text)); }
   private openWords(): void {
@@ -218,6 +225,13 @@ struct Lesson {
           AppActionButton({ icon: $r('sys.symbol.chevron_left'), label: '返回其他操作', available: !this.saving,
             onAction: () => { this.cancel(); this.studying = ''; this.detail = ''; } })
         } else {
+          if (this.explanation) {
+            Column({ space: 8 }) {
+              Text('解释').fontSize(17).fontColor($r('app.color.muted'))
+              Text(this.explanation).id('explanationResult').fontSize(23).lineHeight(35).fontColor($r('app.color.ink'))
+            }.width('100%').padding(18).borderRadius(18).backgroundColor($r('app.color.accent_soft'))
+              .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+          }
           AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '听原文', tone: ActionTone.Primary,
             onAction: () => { this.cancel(); this.cued.add(this.source); this.say(this.source); } })
           if (this.question) {
@@ -244,7 +258,8 @@ struct Lesson {
             }
             AppActionButton({ icon: $r('sys.symbol.arrow_right'), label: '换份示例', onAction: () => {
               this.cancel(); this.sampleIndex = (this.sampleIndex + 1) % sampleNotices.length;
-              this.studying = ''; this.detail = ''; this.source = sampleNotices[this.sampleIndex]; this.matchQuestion();
+              this.studying = ''; this.detail = ''; this.explanation = '';
+              this.source = sampleNotices[this.sampleIndex]; this.matchQuestion();
               this.say(this.question ? '这份告示里有字词本里的词。可以听原文，也可以先自己认一个词。' : '已换一份告示。点听原文就能听。');
             } })
           }

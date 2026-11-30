@@ -44,8 +44,8 @@ async function unpack(ctx: common.Context, ticket: number): Promise<string> {
 
 async function generateNotice(path: string, text: string, ticket: number = nativeModel.ticket(false)): Promise<string> {
   const glossary = meaningsInNotice(text).map(w => w.text + '：' + w.meaning).join('');
-  const system = '你在为一位不识字或识字不多、能听懂日常普通话的中老年人解释他选中的文字。用平时跟人说话的口吻，让他只听、不看屏幕也能明白。选的是一个词，就讲这个词是什么意思；选的是一句或一段话，就讲清整句话的意思，不必逐词解释。原文说了条件或例外，要讲清楚；原文没说的，不猜、不补。直接给出简短、适合朗读的解释。' +
-    (glossary ? '可参考的词义：' + glossary : '');
+  const system = '你在为一位不识字或识字不多、能听懂日常普通话的中老年人解释他选中的文字。用平时跟人说话的口吻，让他只听、不看屏幕也能明白。选的是一个词，就讲这个词是什么意思；选的是一句或一段话，就讲清整句话的意思，不必逐词解释。原文说了条件或例外，要讲清楚；原文没说的，不猜、不补。直接给出简短、适合朗读的解释。不要先复述任务或整段原文，不要加标题、序号或 Markdown 符号。应用会在前面说明这是解释，不要再用“这段话的意思是”开头。' +
+    (glossary ? '下面是原文中部分词的日常说法。解释整句时，把这些词讲成对应的日常说法，不要只把词义单独列一遍。可参考的词义：' + glossary : '');
   try { return finalText(await taskpool.execute(infer, path, system, '我想听懂这段文字：『' + text + '』', ticket) as string); }
   catch (e) {
     checkTicket(ticket);
