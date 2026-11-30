@@ -14,7 +14,17 @@ test('manual and unmarked entries remain in the book but never enter either revi
   const restored = JSON.parse(JSON.stringify(rows));
   assert.deepEqual(restored.map(w=>w.text),['王桂兰','认领','钥匙','施工']);
   assert.deepEqual(orderForReview(restored).map(w=>w.text),['认领','施工']);
-  assert.ok(exerciseFor(restored[3]).options.includes('施工'));
+  assert.equal(exerciseFor(restored[3]),undefined);
+  assert.ok(orderForReview(restored).includes(restored[3]), 'its due date remains even when no checked question exists');
+});
+
+test('unknown words never receive unrelated filler choices', () => {
+  for (const text of ['施工','钥匙','窗口','王桂兰']) {
+    const word = {...makeWord(text,'',1),learnedFromText:true};
+    assert.equal(exerciseFor(word),undefined);
+    assert.equal(word.history,undefined);
+  }
+  for (const lesson of lessons) assert.equal(exerciseFor({...makeWord(lesson.text,'',1),learnedFromText:true}),lesson);
 });
 test('a manual entry with a note stays separate when the same spelling is learned from text', () => {
   const manual = makeWord('绕行','常见路牌',1), rows = [manual];

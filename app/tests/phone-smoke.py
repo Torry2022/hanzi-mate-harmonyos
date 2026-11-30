@@ -1,4 +1,4 @@
-"""Emulator smoke tests; on an explicitly matched Mate, only check the bundled OCR fixture."""
+"""Smoke tests on a loopback emulator or an explicitly authorised phone model."""
 import argparse
 import json
 import re
@@ -12,6 +12,7 @@ parser.add_argument("--explain", action="store_true", help="wait for real on-dev
 parser.add_argument("--cancel-explanation", action="store_true", help="interrupt real generation with original playback then explain a different notice")
 parser.add_argument("--ocr", action="store_true", help="hit two rows in the real two-column sample image")
 parser.add_argument("--mate-ocr-only", metavar="EXPECTED_MODEL", help="physical Mate: only read the bundled public notice, never the gallery or wordbook")
+parser.add_argument("--physical-phone", metavar="EXPECTED_MODEL", help="authorised phone: public samples, saved sample word and optional OCR, meaning, sound or generation checks")
 parser.add_argument("--no-ocr", action="store_true", help="on an unsupported emulator check the explanation, public photo and exit; never counts as successful OCR")
 parser.add_argument("--source-word", action="store_true", help="save a word outside the built-in lessons")
 parser.add_argument("--selected-meaning", action="store_true", help="hear a selected source term without requesting a full model explanation")
@@ -30,7 +31,11 @@ if args.ocr and args.no_ocr:
     parser.error("Select either the real OCR path or the unsupported-device path.")
 if args.mate_ocr_only and any(v for k, v in vars(args).items() if k not in ("target","mate_ocr_only")):
     parser.error("Do not combine the physical phone check with emulator scenarios.")
-if not args.mate_ocr_only and not re.fullmatch(r"127\.0\.0\.1:\d+", args.target):
+if args.physical_phone:
+    allowed = {"target", "physical_phone", "ocr", "selected_meaning", "sound", "explain"}
+    if any(v for k, v in vars(args).items() if k not in allowed):
+        parser.error("Physical phone mode permits only sample OCR, selected meaning, sound and generation checks.")
+if not args.mate_ocr_only and not args.physical_phone and not re.fullmatch(r"127\.0\.0\.1:\d+", args.target):
     parser.error("This smoke test only runs on a loopback emulator.")
 
 
@@ -75,6 +80,10 @@ if args.mate_ocr_only:
         or shell("param","get","const.product.model").strip() != args.mate_ocr_only
         or not re.search(r"\bMate\b", shell("param","get","const.product.name"), re.I)):
         parser.error("Selected target does not match the authorised Mate phone.")
+elif args.physical_phone:
+    if (shell("param", "get", "const.product.devicetype").strip() != "phone"
+        or shell("param", "get", "const.product.model").strip() != args.physical_phone):
+        parser.error("Selected target does not match the authorised phone model.")
 else:
     assert "emulator" in shell("param", "get", "const.product.model").lower()
 shell("aa", "start", "-b", BUNDLE, "-a", "EntryAbility")

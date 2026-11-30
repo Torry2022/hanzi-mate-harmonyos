@@ -22,13 +22,19 @@ struct Review {
   private seen: number[] = [];
   private voluntary: boolean = false;
   @State hasBook: boolean = false;
+  @State hasPrepared: boolean = false;
+  @State unready: number = 0;
   private voice: Voice = new Voice();
   private ctx(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
   private question(): string {
     const w = this.item;
     if (this.notice) return w ? '看原文里画线的词。下面三个编号，点哪个就听哪个。选好后点确认，不想练就返回原文。' : '这个词现在不能练。可以返回原文。';
     if (!w) return !this.hasBook ? '本里还没有可练的词。先读一份材料，留下一个想认的词。' :
-      this.seen.length ? '这次练完了。' : '今天没有到时间要复习的词。想练的话，也可以现在练。';
+      this.unready ? (this.voluntary ? '有些词还没有合适的复习题。可以到字词本听读。' :
+        '有到复习时间的词还没有合适的题目。可以到字词本听读，复习日期会保留。') :
+      this.seen.length ? '这次能练的词已经练完了。' :
+      this.hasPrepared ? '今天没有到时间要复习的词。想练的话，也可以现在练。' :
+        '字词本里有学过的词，但还没有合适的复习题。可以先到字词本听读。';
     return this.mode === 0 ? '听读音，选写法。' + w.text :
       this.mode === 1 ? '看这个词。下面三个编号，点哪个就听哪个。选好后再确认。' : '在这句话里找出这个意思：' + w.meaning;
   }
@@ -36,16 +42,24 @@ struct Review {
     try {
       const rows = readBook(this.ctx());
       this.hasBook = rows.some(w => w.learnedFromText === true);
+      this.hasPrepared = rows.some(w => w.learnedFromText === true && exerciseFor(w) !== undefined);
       const q = this.notice;
       const list = q ? rows.filter(w => w.learnedFromText && w.added === q.wordId && q.source.slice(q.offset, q.offset + w.text.length) === w.text) :
         orderForReview(rows, Date.now(), this.voluntary).filter(w => !this.seen.includes(w.added));
       this.item = undefined;
-      if (list.length) {
-        const next: Word = list[0];
+      this.unready = 0;
+      let next: Word | undefined = undefined;
+      let prepared: LessonItem | undefined = undefined;
+      for (const candidate of list) {
+        const exercise = exerciseFor(candidate);
+        if (!exercise) { this.unready++; continue; }
+        if (!next) { next = candidate; prepared = exercise; }
+      }
+      if (next && prepared) {
         this.wordId = next.added;
-        this.item = exerciseFor(next);
+        this.item = prepared;
         this.mode = q ? 1 : reviewPlan(next).mode;
-        const opts = this.item!.options;
+        const opts = prepared.options;
         const n = Math.floor(Math.random() * opts.length);
         this.options = this.mode === 2 ? sceneTargets(next.text) : opts.slice(n).concat(opts.slice(0, n));
       }
@@ -88,6 +102,7 @@ struct Review {
         Text(this.notice ? (this.notice.origin === 'sample' ? '在示例里认词' : '在选中的原文里认词') : '复习字词').fontSize(26)
         if (this.item) {
           Text(['听音选字','看字选音','场景辨认'][this.mode]).fontSize(20)
+          if (this.unready) { Text('另有词还没有合适的题目，复习日期已经保留。').fontSize(17) }
           if (this.notice) {
             Text() {
               Span(this.notice.source.slice(0, this.notice.offset))
@@ -132,8 +147,11 @@ struct Review {
         } else {
           Text(this.question())
           if (this.notice) { Button('返回原文').onClick(() => this.getUIContext().getRouter().back()) }
-          if (!this.notice && this.hasBook && !this.voluntary) {
+          if (!this.notice && this.hasPrepared && !this.voluntary) {
             Button('现在再练').onClick(() => { this.voluntary = true; this.seen = []; this.load(); })
+          }
+          if (!this.notice && (!this.hasPrepared || this.unready)) {
+            Button('去字词本听读').onClick(() => this.getUIContext().getRouter().pushUrl({ url: 'pages/Book' }))
           }
         }
         Text(this.feedback).fontSize(19)

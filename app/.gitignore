@@ -3,6 +3,8 @@
 .idea/
 oh_modules/
 build/
+__pycache__/
+*.pyc
 local.properties
 *.p12
 *.p7b

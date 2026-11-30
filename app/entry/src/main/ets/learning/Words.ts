@@ -85,20 +85,29 @@ function morning(time: number, days: number = 0): number {
 interface ReviewPlan { due: number; mode: number }
 export function reviewPlan(w: Word): ReviewPlan {
   const cycle = lessons.some(l => l.text === w.text && !!l.scene) ? [0,1,0,2] : [0,1];
-  let due = morning(w.added), step = 0, creditedDay = -1, helpedDay = -1;
+  const intervals = [1,3,7,14,30];
+  let due = morning(w.added, 1), step = 0, level = 0, creditedDay = -1, helpedDay = -1;
+  let heardChoice = false, recovering = false;
   const history: Practice[] = w.history?.length ? w.history :
     w.last ? [{ when: w.last, mode: 0, outcome: w.lastResult ?? 'unknown' }] : [];
   for (const p of history) {
     const day = morning(p.when);
-    if (p.outcome === 'skip') { due = Math.max(due, morning(p.when, 1)); continue; }
+    if (p.outcome === 'skip') continue;
     if (p.outcome === 'correct' || p.outcome === 'repeat-correct') {
-      if (day !== creditedDay && day !== helpedDay && p.outcome === 'correct') {
-        due = morning(p.when, 3); creditedDay = day; step++;
+      if (day >= due && day !== creditedDay && day !== helpedDay && p.outcome === 'correct') {
+        creditedDay = day; step++;
+        // A scene can supplement recognition, not lengthen its interval.
+        if (p.mode === 2) { due = morning(p.when, 1); continue; }
+        if (p.mode === 1) heardChoice = true;
+        level = recovering ? Math.max(0, level - 1) : Math.min(intervals.length - 1, level + 1);
+        if (!heardChoice) level = Math.min(level, 1);
+        recovering = false;
+        due = morning(p.when, intervals[level]);
       }
     } else {
       // A retry, a revealed answer or an error warrants another visit, but
       // does not advance to a new question type or count as independent success.
-      due = morning(p.when, 1); helpedDay = day;
+      due = morning(p.when, 1); helpedDay = day; recovering = true;
     }
   }
   return { due: due, mode: cycle[step % cycle.length] };
@@ -126,12 +135,10 @@ export function recordPractice(row: Word, mode: number, action: string, correct:
   row.last = now; row.lastResult = outcome;
   row.history.push({ when: now, mode: mode, outcome: outcome, material: material });
 }
-export function exerciseFor(w: Word): LessonItem {
-  const known = lessons.find(l => l.text === w.text);
-  if (known) return known;
-  // A word selected from the text need not have an authored meaning or scene.
-  const choices = [w.text].concat(['出口','服务台','通道'].filter(s => s !== w.text).slice(0,2));
-  return { text: w.text, meaning: w.note, example: '', options: choices, scene: '' };
+export function exerciseFor(w: Word): LessonItem | undefined {
+  // Until two useful, checked alternatives are available, keep the word and
+  // its due date without manufacturing a multiple-choice question.
+  return lessons.find(l => l.text === w.text);
 }
 export function sceneTargets(text: string): string[] {
   if (text === '认领') return ['服务台','失主','认领'];
