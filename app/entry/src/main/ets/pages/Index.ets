@@ -56,7 +56,7 @@ struct Index {
     this.voice.stop();
     const old = this.photo;
     this.photo = undefined;
-    old?.release();
+    if (old) old.release().catch(() => {});
     this.lines = [];
     this.chosen = [];
     this.busy = false;
@@ -120,7 +120,7 @@ struct Index {
       const previous = this.photo;
       this.photo = map;
       map = undefined;
-      previous?.release();
+      if (previous) previous.release().catch(() => {});
       this.iw = info.size.width;
       this.ih = info.size.height;
       this.lines = found;
@@ -141,7 +141,7 @@ struct Index {
       hilog.warn(0x0000, 'HanziReader', 'Photo stage=%{public}s code=%{public}d', step, (e as BusinessError).code);
       if (turn === this.revision) this.narrate('这次没能读到照片，可以重新选图。');
     } finally {
-      map?.release();
+      if (map) { try { await map.release(); } catch {} }
       if (turn === this.revision) this.busy = false;
     }
   }

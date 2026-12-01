@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWord, saveLearnedWord, orderForReview, lessons, exerciseFor, scenePieces, sceneTargets, meaningsInNotice, selectedMeaning } from '../entry/src/main/ets/learning/Words.ts';
+import { makeWord, saveLearnedWord, orderForReview, recordPractice, lessons, exerciseFor, scenePieces, sceneTargets, meaningsInNotice, selectedMeaning } from '../entry/src/main/ets/learning/Words.ts';
 import { finalText } from '../entry/src/main/ets/learning/FinalText.ts';
 
 test('manual and unmarked entries remain in the book but never enter either review queue', () => {
@@ -16,6 +16,20 @@ test('manual and unmarked entries remain in the book but never enter either revi
   assert.deepEqual(orderForReview(restored).map(w=>w.text),['认领','施工']);
   assert.equal(exerciseFor(restored[3]),undefined);
   assert.ok(orderForReview(restored).includes(restored[3]), 'its due date remains even when no checked question exists');
+});
+
+test('saved learning records exclude the source material and media identifiers', () => {
+  const rows = [];
+  assert.equal(saveLearnedWord(rows, '认领', 1), 'added');
+  recordPractice(rows[0], 0, 'answer', true, false, 2,
+    { origin: 'photo', priorCue: false, targetPreviewRequested: false,
+      source: '在小区门口捡到一串钥匙', photoUri: 'private-photo', recording: 'private-audio' });
+  const saved = JSON.parse(JSON.stringify(rows));
+  assert.deepEqual(Object.keys(saved[0].history[0].material).sort(),
+    ['origin', 'priorCue', 'targetPreviewRequested']);
+  assert.equal(JSON.stringify(saved).includes('在小区门口捡到一串钥匙'), false);
+  assert.equal(JSON.stringify(saved).includes('photoUri'), false);
+  assert.equal(JSON.stringify(saved).includes('recording'), false);
 });
 
 test('unknown words never receive unrelated filler choices', () => {

@@ -140,7 +140,11 @@ export function recordPractice(row: Word, mode: number, action: string, correct:
   const outcome = action !== 'answer' ? action : (retry ? 'retry-' : material?.priorCue ? 'cued-' : prior ? 'repeat-' : '') + result;
   if (action === 'answer' && !retry) row.tries++;
   row.last = now; row.lastResult = outcome;
-  row.history.push({ when: now, mode: mode, outcome: outcome, material: material });
+  const storedMaterial: MaterialAttempt | undefined = material ? {
+    origin: material.origin, priorCue: material.priorCue,
+    targetPreviewRequested: material.targetPreviewRequested
+  } : undefined;
+  row.history.push({ when: now, mode: mode, outcome: outcome, material: storedMaterial });
 }
 export function exerciseFor(w: Word): LessonItem | undefined {
   // Until two useful, checked alternatives are available, keep the word and
