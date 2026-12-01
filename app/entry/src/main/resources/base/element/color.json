@@ -1,7 +1,9 @@
 {"color":[
   {"name":"launch","value":"#F6F2E8"},
   {"name":"canvas","value":"#F6F2E8"},
-  {"name":"surface_card","value":"#FFFCF5"},
+  {"name":"surface_card","value":"#FFFBF3"},
+  {"name":"surface_quiet","value":"#EFE9DC"},
+  {"name":"surface_icon","value":"#F4EBDD"},
   {"name":"primary","value":"#235B55"},
   {"name":"primary_pressed","value":"#184640"},
   {"name":"primary_soft","value":"#DCEBE6"},
@@ -12,11 +14,13 @@
   {"name":"ink","value":"#1E2825"},
   {"name":"body","value":"#4D5A55"},
   {"name":"muted","value":"#68746F"},
-  {"name":"hairline","value":"#D8D2C4"},
+  {"name":"hairline","value":"#E2D9CA"},
+  {"name":"control_border","value":"#C9BEAD"},
   {"name":"success","value":"#2D6E4F"},
   {"name":"success_soft","value":"#DDECE2"},
   {"name":"error","value":"#A64236"},
   {"name":"error_soft","value":"#F2DDD9"},
   {"name":"on_primary","value":"#FFFFFF"},
+  {"name":"on_primary_soft","value":"#2EFFFFFF"},
   {"name":"disabled_surface","value":"#E7E2D8"}
 ]}

@@ -121,8 +121,8 @@ struct Review {
               .fontSize(25).fontColor([$r('app.color.primary')])
             Text(['听音选字','看字选音','场景辨认'][this.mode]).fontSize(21).fontWeight(FontWeight.Bold)
               .fontColor($r('app.color.ink'))
-          }.width('100%').padding(14).borderRadius(14).backgroundColor($r('app.color.primary_soft'))
-            .border({ width: 1, color: $r('app.color.hairline') })
+          }.padding({ left: 16, right: 16, top: 11, bottom: 11 }).borderRadius(20)
+            .backgroundColor($r('app.color.primary_soft'))
           if (this.unready) {
             AppStatusCard({ icon: $r('sys.symbol.clock'), message: '另有词还没有合适的题目，复习日期已经保留。', tone: StatusTone.Info })
           }
@@ -134,14 +134,14 @@ struct Review {
                 Span(this.item.text).fontWeight(FontWeight.Bold).decoration({ type: TextDecorationType.Underline })
                 Span(this.notice.source.slice(this.notice.offset + this.item.text.length))
               }.fontSize(24).lineHeight(36).fontColor($r('app.color.ink'))
-            }.width('100%').padding(16).borderRadius(16).backgroundColor($r('app.color.surface_card'))
-              .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+            }.width('100%').padding(20).borderRadius(26).backgroundColor($r('app.color.surface_card'))
+              .shadow({ radius: 6, color: '#0D0E342F', offsetX: 0, offsetY: 2 }).alignItems(HorizontalAlign.Start)
           } else if (this.mode === 1) {
             Column({ space: 6 }) {
               AppCardLabel({ icon: $r('sys.symbol.book'), label: '看这个词' })
               Text(this.item.text).fontSize(42).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
-            }.width('100%').padding(18).borderRadius(18).backgroundColor($r('app.color.accent_soft'))
-              .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+            }.width('100%').padding(20).borderRadius(26).backgroundColor($r('app.color.accent_soft'))
+              .alignItems(HorizontalAlign.Start)
           }
           AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '听题', onAction: () => this.voice.say(this.question(), () => {}) })
           if (this.mode === 2) {
@@ -153,15 +153,15 @@ struct Review {
                       .fontSize(21).fontWeight(FontWeight.Medium)
                       .fontColor(this.options[this.selected] === piece ? $r('app.color.on_primary') : $r('app.color.ink'))
                   }.constraintSize({ minHeight: 54 }).margin(4)
-                    .padding({ left: 14, right: 14, top: 10, bottom: 10 }).borderRadius(14)
+                    .padding({ left: 14, right: 14, top: 10, bottom: 10 }).borderRadius(18)
                     .backgroundColor(this.options[this.selected] === piece ? $r('app.color.primary') : $r('app.color.surface_card'))
-                    .border({ width: 1, color: this.options[this.selected] === piece ? $r('app.color.primary') : $r('app.color.hairline') })
+                    .border({ width: 1, color: this.options[this.selected] === piece ? $r('app.color.primary') : $r('app.color.control_border') })
                     .accessibilityText(String(this.options.indexOf(piece) + 1) + ' ' + piece)
                     .enabled(!this.settled && !this.saving).onClick(() => this.selected = this.options.indexOf(piece))
                 } else { Text(piece).fontSize(21).fontColor($r('app.color.ink')).margin({ left: 2, right: 2 }) }
               }, (piece: string, i: number) => String(i) + piece)
-            }.width('100%').padding(12).borderRadius(16).backgroundColor($r('app.color.surface_card'))
-              .border({ width: 1, color: $r('app.color.hairline') })
+            }.width('100%').padding(16).borderRadius(24).backgroundColor($r('app.color.surface_card'))
+              .shadow({ radius: 6, color: '#0D0E342F', offsetX: 0, offsetY: 2 })
           } else {
           ForEach(this.options, (s: string, i: number) => {
             Button({ type: ButtonType.Normal }) {
@@ -175,8 +175,8 @@ struct Review {
               }.width('100%')
             }.enabled(!this.settled && !this.saving).width('100%').constraintSize({ minHeight: 68 })
               .padding({ left: 18, right: 18, top: 16, bottom: 16 })
-              .borderRadius(16).backgroundColor(this.selected === i ? $r('app.color.primary') : $r('app.color.surface_card'))
-              .border({ width: 1, color: this.selected === i ? $r('app.color.primary') : $r('app.color.hairline') })
+              .borderRadius(22).backgroundColor(this.selected === i ? $r('app.color.primary') : $r('app.color.surface_card'))
+              .border({ width: 1, color: this.selected === i ? $r('app.color.primary') : $r('app.color.control_border') })
               .accessibilityText(String(i + 1) + ' ' + (this.mode === 1 ? '试听' : s)).onClick(() => {
                 this.selected = i;
                 if (this.mode === 1) {
@@ -233,5 +233,6 @@ struct Review {
         .padding({ left: 20, right: 20, top: 4, bottom: 28 })
       }.width('100%').layoutWeight(1)
     }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }

@@ -58,9 +58,25 @@ struct Sound {
             this.message.includes('没有') || this.message.includes('不能') ? StatusTone.Error :
             this.message.includes('已保存') ? StatusTone.Success : StatusTone.Info })
         ForEach(this.voices, (id: number) => {
-          AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'),
-            label: '试听：' + this.label(id) + (id === this.current ? '（当前）' : ''),
-            available: !this.saving, onAction: () => this.preview(id) })
+          Button({ type: ButtonType.Normal }) {
+            Row({ space: 14 }) {
+              Row() {
+                SymbolGlyph($r('sys.symbol.speaker_wave_2')).fontSize(26).fontColor([$r('app.color.primary')])
+              }.width(48).height(48).justifyContent(FlexAlign.Center).borderRadius(24)
+                .backgroundColor($r('app.color.surface_icon'))
+              Column({ space: 4 }) {
+                Text(this.label(id)).fontSize(22).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+                Text(id === this.current ? '当前使用，点这里试听' : '点这里试听')
+                  .fontSize(17).fontColor($r('app.color.body'))
+              }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+              if (id === this.current) {
+                SymbolGlyph($r('sys.symbol.checkmark_circle')).fontSize(27).fontColor([$r('app.color.primary')])
+              }
+            }.width('100%')
+          }.width('100%').constraintSize({ minHeight: 82 }).padding(16).borderRadius(24)
+            .backgroundColor(id === this.current ? $r('app.color.primary_soft') : $r('app.color.surface_card'))
+            .enabled(!this.saving).stateEffect(true).accessibilityText('试听' + this.label(id) +
+              (id === this.current ? '，当前使用' : '')).onClick(() => this.preview(id))
         }, (id: number) => String(id))
         if (this.heard >= 0 && this.heard !== this.current) {
           AppActionButton({ icon: $r('sys.symbol.checkmark_circle'), label: '用这个声音',
@@ -70,5 +86,6 @@ struct Sound {
           .padding({ left: 20, right: 20, top: 4, bottom: 28 })
       }.width('100%').layoutWeight(1)
     }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }

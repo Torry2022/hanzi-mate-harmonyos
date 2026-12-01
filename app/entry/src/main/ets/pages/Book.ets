@@ -4,7 +4,8 @@ import { Word, correctEntry, lessons, makeWord, needsNewEntry } from '../learnin
 import { readBook, writeBook } from '../learning/WordStore';
 import { Voice } from '../reading/Voice';
 import { matches, SpokenLookup } from '../learning/SpokenLookup';
-import { ActionTone, AppActionButton, AppHeader, AppStatusCard, StatusTone } from '../ui/AppComponents';
+import { ActionTone, AppActionButton, AppHeader, AppQuietActionRow, AppStatusCard,
+  StatusTone } from '../ui/AppComponents';
 
 @Entry
 @Component
@@ -172,8 +173,8 @@ struct Book {
           Column({ space: 8 }) {
             Text(this.focused.text).fontSize(36).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
             if (this.focused.note) { Text(this.focused.note).fontSize(21).fontColor($r('app.color.body')) }
-          }.width('100%').padding(18).borderRadius(18).backgroundColor($r('app.color.accent_soft'))
-            .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+          }.width('100%').padding(20).borderRadius(26).backgroundColor($r('app.color.accent_soft'))
+            .alignItems(HorizontalAlign.Start)
           AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '再听一次', tone: ActionTone.Primary,
             onAction: () => { if (this.focused) this.say(this.describe(this.focused)); } })
           if (!this.deleting && lessons.some(l => l.text === this.focused?.text)) {
@@ -209,8 +210,8 @@ struct Book {
           Column({ space: 8 }) {
             Text(this.draft.trim()).fontSize(36).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
             if (this.note.trim()) { Text(this.note.trim()).fontSize(21).fontColor($r('app.color.body')) }
-          }.width('100%').padding(18).borderRadius(18).backgroundColor($r('app.color.surface_card'))
-            .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+          }.width('100%').padding(20).borderRadius(26).backgroundColor($r('app.color.surface_card'))
+            .shadow({ radius: 6, color: '#0D0E342F', offsetX: 0, offsetY: 2 }).alignItems(HorizontalAlign.Start)
           AppStatusCard({ icon: $r('sys.symbol.exclamationmark_circle'),
             message: '请看清每个字再保存。同音的姓名，听起来可能完全一样。', tone: StatusTone.Warm })
           if (this.original && needsNewEntry(this.original, this.draft)) {
@@ -228,15 +229,15 @@ struct Book {
           Text('写下要保存的字词或姓名').width('100%').fontSize(18).fontColor($r('app.color.body'))
           TextInput({ placeholder: '字、词或姓名', text: this.draft }).id('bookWord').maxLength(32)
             .constraintSize({ minHeight: 60 }).fontSize(22).fontColor($r('app.color.ink')).placeholderColor($r('app.color.muted'))
-            .backgroundColor($r('app.color.surface_card')).borderRadius(14)
-            .border({ width: 1, color: $r('app.color.hairline') }).padding({ left: 16, right: 16 })
+            .backgroundColor($r('app.color.surface_card')).borderRadius(20)
+            .border({ width: 1, color: $r('app.color.control_border') }).padding({ left: 16, right: 16 })
             .accessibilityText('字、词或姓名')
             .onChange(v => this.draft = v)
           Text('备注可以帮助区分同音姓名，也可以不填').width('100%').fontSize(18).fontColor($r('app.color.body'))
           TextInput({ placeholder: '例如：楼上邻居', text: this.note }).id('bookNote').maxLength(48)
             .constraintSize({ minHeight: 60 }).fontSize(22).fontColor($r('app.color.ink')).placeholderColor($r('app.color.muted'))
-            .backgroundColor($r('app.color.surface_card')).borderRadius(14)
-            .border({ width: 1, color: $r('app.color.hairline') }).padding({ left: 16, right: 16 })
+            .backgroundColor($r('app.color.surface_card')).borderRadius(20)
+            .border({ width: 1, color: $r('app.color.control_border') }).padding({ left: 16, right: 16 })
             .accessibilityText('备注，可不填')
             .onChange(v => this.note = v)
           AppActionButton({ icon: $r('sys.symbol.checkmark_circle'), label: '核对写法', tone: ActionTone.Primary,
@@ -247,10 +248,13 @@ struct Book {
             tone: ActionTone.Primary, available: this.rows.length > 0, onAction: () => {
               if (this.listening) { this.stopLookup(); this.message = ''; } else this.search();
             } })
-          AppActionButton({ icon: $r('sys.symbol.book'), label: '浏览字词', available: this.rows.length > 0,
-            onAction: () => this.startBrowse() })
-          AppActionButton({ icon: $r('sys.symbol.square_and_pencil'), label: '添加字词或姓名',
-            onAction: () => { this.stopLookup(); this.editing = true; this.message = ''; } })
+          Column() {
+            AppQuietActionRow({ icon: $r('sys.symbol.book'), label: '浏览字词', available: this.rows.length > 0,
+              showArrow: true, onAction: () => this.startBrowse() })
+            Divider().color($r('app.color.hairline')).margin({ left: 68, right: 16 })
+            AppQuietActionRow({ icon: $r('sys.symbol.square_and_pencil'), label: '添加字词或姓名', showArrow: true,
+              onAction: () => { this.stopLookup(); this.editing = true; this.message = ''; } })
+          }.width('100%').backgroundColor($r('app.color.surface_quiet')).borderRadius(24).clip(true)
           if (!this.rows.length) {
             AppStatusCard({ icon: $r('sys.symbol.book'),
               message: '本里还没有字词。读完一段文字后可以留下想认的词，也可以请家人在这里添加姓名。', tone: StatusTone.Info })
@@ -268,8 +272,7 @@ struct Book {
                 }.layoutWeight(1).alignItems(HorizontalAlign.Start)
                 SymbolGlyph($r('sys.symbol.speaker_wave_2')).fontSize(24).fontColor([$r('app.color.primary')])
               }.width('100%').padding(16)
-            }.width('100%').borderRadius(16).backgroundColor($r('app.color.primary_soft'))
-            .border({ width: 1, color: $r('app.color.hairline') })
+            }.width('100%').borderRadius(22).backgroundColor($r('app.color.primary_soft'))
             .accessibilityText('听：' + this.describe(w)).onClick(() => this.openWord(w))
           }, (w: Word, i: number) => String(w.added) + ':' + String(i))
           if (this.page().length) {
@@ -299,5 +302,6 @@ struct Book {
         .padding({ left: 20, right: 20, top: 4, bottom: 28 })
       }.width('100%').layoutWeight(1)
     }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }

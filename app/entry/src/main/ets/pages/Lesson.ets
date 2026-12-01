@@ -6,7 +6,8 @@ import { cancelExplanation, explainLocal } from '../learning/LocalExplain';
 import nativeReader from 'libreader_model.so';
 import { canExtend, preferWholeTerms, sourceWords, SourceWord } from '../learning/SourceWords';
 import { noticeQuestion, NoticeQuestion } from '../learning/NoticePractice';
-import { ActionTone, AppActionButton, AppCardLabel, AppHeader, AppStatusCard, StatusTone } from '../ui/AppComponents';
+import { ActionTone, AppActionButton, AppCardLabel, AppHeader, AppQuietActionRow, AppStatusCard,
+  StatusTone } from '../ui/AppComponents';
 
 interface SourceParams { source?: string; samplePhoto?: boolean; priorCues?: string[] }
 interface SampleText { title: string; text: string }
@@ -153,8 +154,8 @@ struct Lesson {
       AppCardLabel({ icon: $r('sys.symbol.doc_text'), label: '原文' })
       Text(this.source).width('100%').fontSize(21).lineHeight(31).fontColor($r('app.color.ink'))
         .maxLines(4).textOverflow({ overflow: TextOverflow.Ellipsis })
-    }.width('100%').padding(16).borderRadius(16).backgroundColor($r('app.color.surface_card'))
-      .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+    }.width('100%').padding(18).borderRadius(24).backgroundColor($r('app.color.surface_card'))
+      .shadow({ radius: 6, color: '#0D0E342F', offsetX: 0, offsetY: 2 }).alignItems(HorizontalAlign.Start)
     Flex({ wrap: FlexWrap.Wrap }) {
       ForEach(this.candidates.slice(this.group * 8, this.group * 8 + 8), (w: SourceWord, local: number) => {
         Button({ type: ButtonType.Normal }) {
@@ -162,11 +163,11 @@ struct Lesson {
             .fontColor(this.group * 8 + local >= this.first && this.group * 8 + local <= this.last ?
               $r('app.color.on_primary') : $r('app.color.ink'))
         }.id('word-at-' + String(w.start)).margin(4).constraintSize({ minHeight: 52 })
-          .padding({ left: 16, right: 16, top: 10, bottom: 10 }).borderRadius(14)
+          .padding({ left: 16, right: 16, top: 10, bottom: 10 }).borderRadius(18)
           .backgroundColor(this.group * 8 + local >= this.first && this.group * 8 + local <= this.last ?
             $r('app.color.primary') : $r('app.color.surface_card'))
           .border({ width: 1, color: this.group * 8 + local >= this.first && this.group * 8 + local <= this.last ?
-            $r('app.color.primary') : $r('app.color.hairline') })
+            $r('app.color.primary') : $r('app.color.control_border') })
           .accessibilityText('选择' + w.text)
           .enabled(!this.saving).onClick(() => this.preview(this.group * 8 + local, this.group * 8 + local))
       }, (w: SourceWord) => String(w.start))
@@ -185,17 +186,22 @@ struct Lesson {
       Column({ space: 6 }) {
         AppCardLabel({ icon: $r('sys.symbol.book'), label: '准备保存' })
         Text(this.studying).fontSize(34).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
-      }.width('100%').padding(16).borderRadius(16).backgroundColor($r('app.color.accent_soft'))
-        .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
-      AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '再听一次', onAction: () => this.say(this.studying) })
-      if (selectedMeaning(this.studying)) {
-        AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '听这个词的意思',
-          onAction: () => this.say(this.studying + '，' + selectedMeaning(this.studying)) })
-      }
-      if (canExtend(this.candidates, this.first, this.last)) {
-        AppActionButton({ icon: $r('sys.symbol.arrow_right'), label: '连着下一个词读', available: !this.saving,
-          onAction: () => { this.preview(this.first, this.last + 1); this.group = Math.floor(this.last / 8); } })
-      }
+      }.width('100%').padding(18).borderRadius(24).backgroundColor($r('app.color.accent_soft'))
+        .alignItems(HorizontalAlign.Start)
+      Column() {
+        AppQuietActionRow({ icon: $r('sys.symbol.speaker_wave_2'), label: '再听一次',
+          onAction: () => this.say(this.studying) })
+        if (selectedMeaning(this.studying)) {
+          Divider().color($r('app.color.hairline')).margin({ left: 68, right: 16 })
+          AppQuietActionRow({ icon: $r('sys.symbol.speaker_wave_2'), label: '听这个词的意思',
+            onAction: () => this.say(this.studying + '，' + selectedMeaning(this.studying)) })
+        }
+        if (canExtend(this.candidates, this.first, this.last)) {
+          Divider().color($r('app.color.hairline')).margin({ left: 68, right: 16 })
+          AppQuietActionRow({ icon: $r('sys.symbol.arrow_right'), label: '连着下一个词读', available: !this.saving,
+            onAction: () => { this.preview(this.first, this.last + 1); this.group = Math.floor(this.last / 8); } })
+        }
+      }.width('100%').backgroundColor($r('app.color.surface_quiet')).borderRadius(24).clip(true)
       AppActionButton({ icon: this.saved ? $r('sys.symbol.checkmark_circle') : $r('sys.symbol.book'),
         label: this.saved ? '已加入字词本' : '加入字词本', tone: this.saved ? ActionTone.Secondary : ActionTone.Primary,
         available: !this.saving && !this.saved, onAction: () => this.save() })
@@ -204,9 +210,12 @@ struct Lesson {
       AppStatusCard({ icon: $r('sys.symbol.speaker_wave_2'), message: this.detail,
         tone: this.detail.includes('没有') || this.detail.includes('不可用') ? StatusTone.Error : StatusTone.Info })
     }
-    AppActionButton({ icon: $r('sys.symbol.stop_circle'), label: '停止朗读', onAction: () => this.voice.stop() })
-    AppActionButton({ icon: $r('sys.symbol.chevron_left'), label: '返回原文', available: !this.saving,
-      onAction: () => this.leaveWords() })
+    Column() {
+      AppQuietActionRow({ icon: $r('sys.symbol.stop_circle'), label: '停止朗读', onAction: () => this.voice.stop() })
+      Divider().color($r('app.color.hairline')).margin({ left: 68, right: 16 })
+      AppQuietActionRow({ icon: $r('sys.symbol.chevron_left'), label: '返回原文', available: !this.saving,
+        showArrow: true, onAction: () => this.leaveWords() })
+    }.width('100%').backgroundColor($r('app.color.surface_quiet')).borderRadius(24).clip(true)
   }
   build() {
     Column() {
@@ -222,14 +231,14 @@ struct Lesson {
         Column({ space: 8 }) {
           AppCardLabel({ icon: $r('sys.symbol.doc_text'), label: this.sample ? '示例原文' : '选中的原文' })
           Text(this.source).fontSize(25).lineHeight(37).fontColor($r('app.color.ink'))
-        }.width('100%').padding(18).borderRadius(18).backgroundColor($r('app.color.surface_card'))
-          .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+        }.width('100%').padding(20).borderRadius(26).backgroundColor($r('app.color.surface_card'))
+          .shadow({ radius: 6, color: '#0D0E342F', offsetX: 0, offsetY: 2 }).alignItems(HorizontalAlign.Start)
         if (this.studying) {
           Column({ space: 6 }) {
             AppCardLabel({ icon: $r('sys.symbol.book'), label: '正在学' })
             Text(this.studying).fontSize(34).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
-          }.width('100%').padding(16).borderRadius(16).backgroundColor($r('app.color.accent_soft'))
-            .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+          }.width('100%').padding(18).borderRadius(24).backgroundColor($r('app.color.accent_soft'))
+            .alignItems(HorizontalAlign.Start)
           AppActionButton({ icon: this.saved ? $r('sys.symbol.checkmark_circle') : $r('sys.symbol.book'),
             label: this.saved ? '已加入字词本' : '加入字词本', tone: this.saved ? ActionTone.Secondary : ActionTone.Primary,
             available: !this.saving && !this.saved, onAction: () => this.save() })
@@ -244,17 +253,24 @@ struct Lesson {
             Column({ space: 8 }) {
               AppCardLabel({ icon: $r('sys.symbol.speaker_wave_2'), label: '解释' })
               Text(this.explanation).id('explanationResult').fontSize(23).lineHeight(35).fontColor($r('app.color.ink'))
-            }.width('100%').padding(18).borderRadius(18).backgroundColor($r('app.color.accent_soft'))
-              .border({ width: 1, color: $r('app.color.hairline') }).alignItems(HorizontalAlign.Start)
+            }.width('100%').padding(20).borderRadius(26).backgroundColor($r('app.color.accent_soft'))
+              .alignItems(HorizontalAlign.Start)
           }
           AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '听原文', tone: ActionTone.Primary,
             onAction: () => { this.cancel(); this.cued.add(this.source); this.say(this.source); } })
-          AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: this.generating ? '正在解释' : '听解释',
-            available: !this.generating, onAction: () => this.explain() })
-          AppActionButton({ icon: $r('sys.symbol.book'), label: '从原文选词', onAction: () => this.openWords() })
-          if (this.question) {
-            AppActionButton({ icon: $r('sys.symbol.checkmark_circle'), label: '认读学过的词', onAction: () => this.practice() })
-          }
+          Column() {
+            AppQuietActionRow({ icon: $r('sys.symbol.speaker_wave_2'),
+              label: this.generating ? '正在解释' : '听解释', available: !this.generating,
+              showArrow: true, onAction: () => this.explain() })
+            Divider().color($r('app.color.hairline')).margin({ left: 68, right: 16 })
+            AppQuietActionRow({ icon: $r('sys.symbol.book'), label: '从原文选词', showArrow: true,
+              onAction: () => this.openWords() })
+            if (this.question) {
+              Divider().color($r('app.color.hairline')).margin({ left: 68, right: 16 })
+              AppQuietActionRow({ icon: $r('sys.symbol.checkmark_circle'), label: '认读学过的词',
+                showArrow: true, onAction: () => this.practice() })
+            }
+          }.width('100%').backgroundColor($r('app.color.surface_quiet')).borderRadius(24).clip(true)
           if (this.detail) {
             AppStatusCard({ icon: this.generating ? $r('sys.symbol.clock') : $r('sys.symbol.speaker_wave_2'), message: this.detail,
               tone: this.generating ? StatusTone.Warm :
@@ -282,5 +298,6 @@ struct Lesson {
         .padding({ left: 20, right: 20, top: 4, bottom: 28 })
       }.width('100%').layoutWeight(1)
     }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }

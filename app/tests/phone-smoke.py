@@ -62,7 +62,8 @@ def find(label):
             tree = json.loads(shell("cat", path))
             for node in nodes(tree):
                 if isinstance(label, re.Pattern):
-                    if label.fullmatch(node.get("text", "")):
+                    if any(label.fullmatch(node.get(key, "")) for key in
+                           ("text", "description", "originalText", "id")):
                         return node
                 elif label in (node.get("text"), node.get("description"), node.get("originalText"), node.get("id")):
                     return node
@@ -236,8 +237,36 @@ if args.manage_book:
     tap("首页")
 if args.sound:
     tap("朗读声音")
-    def preview(label, expected):
-        tap(label)
+    def voice_buttons():
+        path = "/data/local/tmp/hanzi-mate-sound-layout.json"
+        shell("uitest", "dumpLayout", "-b", BUNDLE, "-p", path)
+        tree = json.loads(shell("cat", path))
+        choices = []
+        def text_below(node):
+            values = [node["attributes"].get("text", "")]
+            for child in node.get("children", []):
+                values.extend(text_below(child))
+            return [value for value in values if value]
+        def collect(node):
+            if node["attributes"].get("type") == "Button":
+                values = text_below(node)
+                label = next((value for value in values if re.fullmatch(r"普通话.+声|声音 \d+", value)), None)
+                if label:
+                    choices.append((node["attributes"], label, any("当前使用" in value for value in values)))
+            for child in node.get("children", []):
+                collect(child)
+        collect(tree)
+        return choices
+    def voice_button(label=None, current=None):
+        for _ in range(15):
+            for node, name, is_current in voice_buttons():
+                if (label is None or name == label) and (current is None or current == is_current):
+                    return node, name
+            time.sleep(.3)
+        raise AssertionError("voice choice not found")
+    def preview(node, expected):
+        x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", node["bounds"]))
+        shell("uitest", "uiInput", "click", str((x1+x2)//2), str((y1+y2)//2))
         deadline = time.monotonic() + 18
         while True:
             try:
@@ -247,7 +276,7 @@ if args.sound:
                 if time.monotonic() >= deadline:
                     raise
     try:
-        choice = find(re.compile(r"试听：.*（当前）"))
+        choice, original = voice_button(current=True)
     except AssertionError:
         find("暂时查不到本机的朗读声音。原来的设置没有变。")
         print("Sound: offline voice catalogue unavailable; preview not verified", flush=True)
@@ -258,21 +287,21 @@ if args.sound:
             single = True
         except AssertionError:
             find("点一个声音试听，听完再决定是否使用。")
-        original = choice["text"].removesuffix("（当前）")
-        preview(choice["text"], "这是当前使用的声音。")
-        print("Sound: " + choice["text"] + ", playback complete; single voice: " + str(single), flush=True)
+        preview(choice, "这是当前使用的声音。")
+        print("Sound: " + original + ", playback complete; single voice: " + str(single), flush=True)
         if not single:
-            other = find(re.compile(r"试听：(?!.*（当前）).+"))["text"]
-            preview(other, "用这个声音")
+            other_choice, other = voice_button(current=False)
+            preview(other_choice, "用这个声音")
             tap("用这个声音")
-            find(other + "（当前）")
+            voice_button(label=other, current=True)
             shell("aa", "force-stop", BUNDLE)
             shell("aa", "start", "-b", BUNDLE, "-a", "EntryAbility")
             tap("朗读声音")
-            find(other + "（当前）")
-            preview(original, "用这个声音")
+            voice_button(label=other, current=True)
+            original_choice, _ = voice_button(label=original, current=False)
+            preview(original_choice, "用这个声音")
             tap("用这个声音")
-            find(original + "（当前）")
+            voice_button(label=original, current=True)
             print("Sound: a second voice persisted across restart; original restored", flush=True)
     tap("首页")
 tap("读生活文字")
@@ -304,16 +333,19 @@ if args.ocr or args.mate_ocr_only:
         scale = min((c-a)/1200,(d-b)/640)
         shell("uitest","uiInput","click",str(round((a+c)/2+(px-600)*scale)),str(round((b+d)/2+(py-320)*scale)))
     photo_tap(280,288)
-    single = find("selectedOriginal")["text"]
+    single = find_after_scroll("selectedOriginal")["text"]
     assert "钥匙" in single and "认领" not in single
-    tap("听解释或学词")
+    tap_after_scroll("听解释或学词")
     find("选中的原文")
     find(single)
     tap("返回")
-    assert find("selectedOriginal")["text"] == single
+    assert find_after_scroll("selectedOriginal")["text"] == single
+    for _ in range(4):
+        shell("uitest", "uiInput", "swipe", "630", "900", "630", "2300", "300")
+        time.sleep(.2)
     tap("读几行")
     photo_tap(280,370)
-    original = find("selectedOriginal")["text"]
+    original = find_after_scroll("selectedOriginal")["text"]
     assert "钥匙" in original and "认领" in original and "周六" not in original, original
     assert original.index("钥匙") < original.index("认领"), original
     print("Sample OCR:", original, flush=True)
@@ -346,12 +378,12 @@ def generation():
     else:
         raise AssertionError("timed out waiting for local model")
 if args.selected_meaning:
-    tap("换份示例")
+    tap_after_scroll("换份示例")
     tap("从原文选词")
     tap("施工")
     tap("听这个词的意思")
-    find("施工，正在干工程活。")
-    tap("返回原文")
+    find_after_scroll("施工，正在干工程活。")
+    tap_after_scroll("返回原文")
     find("东门施工，行人请从西门绕行。")
     show_sample("失物招领")
     print("PASS: selected exactly 施工, requested its authored meaning, returned to the same sample without requesting whole-sample generation", flush=True)

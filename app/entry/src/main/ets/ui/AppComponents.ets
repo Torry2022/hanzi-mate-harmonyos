@@ -28,8 +28,8 @@ export struct AppHeader {
         SymbolGlyph(icon).fontSize(23).fontColor([$r('app.color.primary')])
         Text(label).fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.primary'))
       }
-    }.constraintSize({ minHeight: 54 }).padding({ left: 13, right: 13, top: 12, bottom: 12 }).borderRadius(14)
-      .backgroundColor($r('app.color.surface_card')).border({ width: 1, color: $r('app.color.hairline') })
+    }.constraintSize({ minHeight: 54 }).padding({ left: 15, right: 15, top: 12, bottom: 12 }).borderRadius(22)
+      .backgroundColor($r('app.color.surface_quiet')).clip(true)
       .stateEffect(true).accessibilityText(label === '首页' ? '回首页' : label).onClick(action)
   }
 
@@ -69,8 +69,7 @@ export struct AppStatusCard {
     Row({ space: 12 }) {
       SymbolGlyph(this.icon).fontSize(25).fontColor([this.markColor()])
       Text(this.message).layoutWeight(1).fontSize(18).fontColor($r('app.color.body')).lineHeight(27)
-    }.width('100%').padding(16).borderRadius(16).backgroundColor(this.cardColor())
-      .border({ width: 1, color: $r('app.color.hairline') })
+    }.width('100%').padding(18).borderRadius(24).backgroundColor(this.cardColor())
   }
 }
 
@@ -95,12 +94,20 @@ export struct TaskCard {
     if (this.tone === TaskTone.Primary) return $r('app.color.on_primary');
     return this.tone === TaskTone.Warm ? $r('app.color.accent') : $r('app.color.primary');
   }
+  private iconSurface(): Resource {
+    if (this.tone === TaskTone.Primary) return $r('app.color.on_primary_soft');
+    return $r('app.color.surface_icon');
+  }
 
   build() {
     Button({ type: ButtonType.Normal }) {
       Column({ space: this.compact ? 10 : 12 }) {
         Row() {
-          SymbolGlyph(this.icon).fontSize(this.compact ? 34 : 42).fontColor([this.iconColor()])
+          Row() {
+            SymbolGlyph(this.icon).fontSize(this.compact ? 32 : 38).fontColor([this.iconColor()])
+          }.width(this.compact ? 54 : 62).height(this.compact ? 54 : 62)
+            .justifyContent(FlexAlign.Center).borderRadius(this.compact ? 27 : 31)
+            .backgroundColor(this.iconSurface())
           Blank()
           if (this.badge) {
             Text(this.badge).fontSize(26).fontWeight(FontWeight.Bold).fontColor(this.textColor())
@@ -112,8 +119,9 @@ export struct TaskCard {
           .opacity(this.tone === TaskTone.Primary ? 0.9 : 0.82).textAlign(TextAlign.Start)
       }.width('100%').alignItems(HorizontalAlign.Start)
     }.width('100%').constraintSize({ minHeight: this.compact ? 142 : 154 })
-      .padding(this.compact ? 16 : 20).borderRadius(20).backgroundColor(this.cardColor())
-      .border({ width: this.tone === TaskTone.Primary ? 0 : 1, color: $r('app.color.hairline') })
+      .padding(this.compact ? 18 : 22).borderRadius(this.compact ? 26 : 32).backgroundColor(this.cardColor())
+      .clip(true).shadow({ radius: this.tone === TaskTone.Primary ? 12 : 8,
+        color: '#140E342F', offsetX: 0, offsetY: 4 })
       .stateEffect(true).accessibilityText(this.title + (this.badge ? '，' + this.badge + '个' : '') + '。' + this.description)
       .onClick(() => this.onAction())
   }
@@ -131,6 +139,7 @@ export struct AppActionButton {
     if (!this.available) return $r('app.color.disabled_surface');
     if (this.tone === ActionTone.Primary) return $r('app.color.primary');
     if (this.tone === ActionTone.Danger) return $r('app.color.error');
+    if (this.tone === ActionTone.Quiet) return $r('app.color.surface_quiet');
     return $r('app.color.surface_card');
   }
   private contentColor(): Resource {
@@ -146,11 +155,42 @@ export struct AppActionButton {
         Text(this.label).fontSize(19).fontWeight(FontWeight.Medium).fontColor(this.contentColor())
       }.justifyContent(FlexAlign.Center)
     }.width('100%').constraintSize({ minHeight: this.tone === ActionTone.Primary ? 64 : 58 })
-      .padding({ left: 14, right: 14, top: 14, bottom: 14 }).borderRadius(14)
-      .backgroundColor(this.buttonColor())
-      .border({ width: this.tone === ActionTone.Primary || this.tone === ActionTone.Danger ? 0 : 1,
-        color: $r('app.color.hairline') })
+      .padding({ left: 16, right: 16, top: 14, bottom: 14 }).borderRadius(24)
+      .backgroundColor(this.buttonColor()).clip(true)
+      .shadow({ radius: this.tone === ActionTone.Quiet ? 0 : 6,
+        color: '#100E342F', offsetX: 0, offsetY: 2 })
       .enabled(this.available).stateEffect(true).accessibilityText(this.label)
       .onClick(() => this.onAction())
+  }
+}
+
+@Component
+export struct AppQuietActionRow {
+  @Prop icon: Resource = $r('sys.symbol.speaker_wave_2');
+  @Prop label: string = '';
+  @Prop available: boolean = true;
+  @Prop showArrow: boolean = false;
+  onAction: () => void = () => {};
+
+  build() {
+    Button({ type: ButtonType.Normal }) {
+      Row({ space: 12 }) {
+        Row() {
+          SymbolGlyph(this.icon).fontSize(24)
+            .fontColor([this.available ? $r('app.color.primary') : $r('app.color.muted')])
+        }.width(42).height(42).justifyContent(FlexAlign.Center)
+          .borderRadius(21).backgroundColor($r('app.color.surface_icon'))
+        Text(this.label).layoutWeight(1).fontSize(19).fontWeight(FontWeight.Medium)
+          .fontColor(this.available ? $r('app.color.primary') : $r('app.color.muted'))
+          .textAlign(TextAlign.Start)
+        if (this.showArrow) {
+          SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(20)
+            .fontColor([this.available ? $r('app.color.primary') : $r('app.color.muted')])
+        }
+      }.width('100%')
+    }.width('100%').constraintSize({ minHeight: 64 })
+      .padding({ left: 14, right: 16, top: 10, bottom: 10 }).borderRadius(20)
+      .backgroundColor(Color.Transparent).enabled(this.available).stateEffect(true)
+      .accessibilityText(this.label).onClick(() => this.onAction())
   }
 }

@@ -10,7 +10,8 @@ import { Voice } from '../reading/Voice';
 import { noticeQuestion } from '../learning/NoticePractice';
 import { readBook } from '../learning/WordStore';
 import { lessons } from '../learning/Words';
-import { ActionTone, AppActionButton, AppCardLabel, AppHeader, AppStatusCard, StatusTone } from '../ui/AppComponents';
+import { ActionTone, AppActionButton, AppCardLabel, AppHeader, AppQuietActionRow, AppStatusCard,
+  StatusTone } from '../ui/AppComponents';
 interface ReaderParams { demoPhoto?: boolean }
 
 @Entry
@@ -223,14 +224,24 @@ struct Index {
           if (this.supportsOCR) {
             AppActionButton({ icon: $r('sys.symbol.camera'), label: '拍照读文字', tone: ActionTone.Primary,
               available: !this.busy, onAction: () => this.choose(true) })
-            AppActionButton({ icon: $r('sys.symbol.camera'), label: '从图库读文字', available: !this.busy,
-              onAction: () => this.choose() })
           }
-          AppActionButton({ icon: $r('sys.symbol.doc_text'), label: '试读示例文字',
-            tone: this.supportsOCR ? ActionTone.Secondary : ActionTone.Primary, available: !this.busy,
-            onAction: () => this.getUIContext().getRouter().pushUrl({ url: 'pages/Lesson' }) })
-          AppActionButton({ icon: $r('sys.symbol.speaker_wave_2'), label: '听操作说明',
-            onAction: () => this.narrate(this.entryGuide()) })
+          if (!this.supportsOCR) {
+            AppActionButton({ icon: $r('sys.symbol.doc_text'), label: '试读示例文字',
+              tone: ActionTone.Primary, available: !this.busy,
+              onAction: () => this.getUIContext().getRouter().pushUrl({ url: 'pages/Lesson' }) })
+          }
+          Column() {
+            if (this.supportsOCR) {
+              AppQuietActionRow({ icon: $r('sys.symbol.camera'), label: '从图库读文字', available: !this.busy,
+                showArrow: true, onAction: () => this.choose() })
+              Divider().color($r('app.color.hairline')).margin({ left: 68, right: 16 })
+              AppQuietActionRow({ icon: $r('sys.symbol.doc_text'), label: '试读示例文字', available: !this.busy,
+                showArrow: true, onAction: () => this.getUIContext().getRouter().pushUrl({ url: 'pages/Lesson' }) })
+              Divider().color($r('app.color.hairline')).margin({ left: 68, right: 16 })
+            }
+            AppQuietActionRow({ icon: $r('sys.symbol.speaker_wave_2'), label: '听操作说明', showArrow: true,
+              onAction: () => this.narrate(this.entryGuide()) })
+          }.width('100%').backgroundColor($r('app.color.surface_quiet')).borderRadius(24).clip(true)
           if (this.hint) {
             AppStatusCard({ icon: this.busy ? $r('sys.symbol.clock') : $r('sys.symbol.speaker_wave_2'), message: this.hint,
               tone: this.busy ? StatusTone.Warm :
@@ -240,6 +251,7 @@ struct Index {
             .padding({ left: 20, right: 20, top: 4, bottom: 28 })
         }.width('100%').layoutWeight(1)
       }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     } else {
       Column() {
         AppHeader({ title: '选择想听的文字', showHome: true,
@@ -313,6 +325,7 @@ struct Index {
           .padding({ left: 20, right: 20, top: 4, bottom: 28 })
         }.width('100%').layoutWeight(1)
       }.width('100%').height('100%').backgroundColor($r('app.color.canvas'))
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     }
   }
 }
