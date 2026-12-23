@@ -44,3 +44,7 @@ Thumbs.db
 /app/.clang-tidy
 *.cer
 *.csr
+
+# 本地开发约定和界面设计稿
+/AGENTS.md
+/DESIGN.md
